@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>occ · 3D explainer animations</title>
+<link rel="stylesheet" href="lib/scene3d.css">
+<style>
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; margin-top: 10px; }
+  .card { display: block; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); text-decoration: none; }
+  .card:hover, .card:focus-visible { border-color: var(--accent); }
+  .card h2 { font-size: 1.02rem; margin: 0 0 6px; }
+  .card p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+  .card .read { margin-top: 8px; font-size: 0.82rem; color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="page">
+  <nav><a href="../README.md">← docs/README.md</a></nav>
+  <header>
+    <h1>3D explainer animations</h1>
+    <p>Interactive animations of the parts of occ that are hardest to picture from text. Open them in any
+      browser by double-clicking; they work offline. Drag to orbit, scroll to zoom, Space to pause,
+      arrow keys to step. Each page links to the code and the written docs it illustrates.</p>
+  </header>
+  <div class="grid">
+    <a class="card" href="agent-loop.html"><h2>One turn of the agent loop</h2><p>History to the model, a tool call streaming back in fragments, the permission check, the tool run, and the history growing at the end.</p><div class="read">occ/agent · occ/llm</div></a>
+    <a class="card" href="prompt-cache.html"><h2>Why the history is append-only</h2><p>How llama-server's prompt cache works, and why editing an earlier message would cost up to 4.5 s on every step.</p><div class="read">occ/agent · MODEL-SERVING.md</div></a>
+    <a class="card" href="permissions.html"><h2>How a tool call is allowed</h2><p>The nine gates every call passes, with three real calls taking three routes: a read, a compound command and a risky command.</p><div class="read">occ/permissions.py · SECURITY.md</div></a>
+    <a class="card" href="process-tree.html"><h2>Stopping a command on Windows</h2><p>Why Ctrl+C used to wait for the command, and why taskkill /T missed Git Bash's children until a job object was added.</p><div class="read">occ/tools/shell.py · winjob.py</div></a>
+    <a class="card" href="vram.html"><h2>Fitting the model into 4 GB</h2><p>F16 vs Q8_0 weights, the KV cache for 16K and 32K context, and what happens when the card overflows.</p><div class="read">MODEL-SERVING.md · phase0-findings.md</div></a>
+  </div>
+  <section class="notes">
+    <h2>How they are built</h2>
+    <p>Each page is plain HTML with an inline scene script. All share <code>lib/scene3d.js</code>, a small
+      hand-written 3D engine (perspective projection on a 2D canvas), and <code>lib/scene3d.css</code>.
+      No downloads, no build step, no dependencies: a classic <code>&lt;script&gt;</code> tag, because browsers
+      block module scripts on <code>file://</code>. A scene's <code>draw(r, t)</code> must depend only on the time
+      <code>t</code>, so that pausing, scrubbing and stepping work. See <code>README.md</code> in this folder to add one.</p>
+  </section>
+</div>
+</body>
+</html>

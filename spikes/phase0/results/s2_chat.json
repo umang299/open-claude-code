@@ -1,0 +1,59 @@
+{
+  "name": "s2_chat",
+  "saved_at_utc": "2026-11-30T14:36:05+00:00",
+  "base_url": "http://127.0.0.1:8080",
+  "data": {
+    "request": {
+      "model": "MiniCPM5-2B",
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are a concise assistant."
+        },
+        {
+          "role": "user",
+          "content": "What is 17 * 23? Answer with just the number."
+        }
+      ],
+      "max_tokens": 512
+    },
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "391",
+            "reasoning_content": "We are asked to compute 17 * 23 and answer with just the number. This is a simple multiplication. We need to compute 17 * 23. Let's do it step by step: 17 * 23 = 17 * (20 + 3) = 17*20 + 17*3 = 340 + 51 = 391. So the answer is 391.\n"
+          }
+        }
+      ],
+      "created": 1796049365,
+      "model": "MiniCPM5-2B",
+      "system_fingerprint": "b12774-171527522",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 87,
+        "prompt_tokens": 36,
+        "total_tokens": 123,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "id": "chatcmpl-NyrWST8uSzaAqZ936Fg0lZVxSmrijCQm",
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 36,
+        "prompt_ms": 158.689,
+        "prompt_per_token_ms": 4.408027777777778,
+        "prompt_per_second": 226.8588244931911,
+        "predicted_n": 87,
+        "predicted_ms": 1495.73,
+        "predicted_per_token_ms": 17.392209302325583,
+        "predicted_per_second": 57.497008149866616
+      }
+    },
+    "passed": true
+  }
+}

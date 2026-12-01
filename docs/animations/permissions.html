@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>occ · How a tool call is allowed</title>
+<link rel="stylesheet" href="lib/scene3d.css">
+</head>
+<body>
+<div class="page">
+  <nav><a href="index.html">← all animations</a> · <a href="../SECURITY.md">SECURITY.md</a> · <a href="../../occ/README.md#permissionspy">occ/README.md → permissions.py</a></nav>
+  <header>
+    <h1>How a tool call is allowed</h1>
+    <p>Every tool call passes the same gates, in the same order. Three real calls take three different
+      routes: a read inside the project, a compound shell command whose parts are all allowed, and a
+      risky command that must always ask. Code: <code>Agent._execute</code> in <code>occ/agent/loop.py</code>
+      and <code>PermissionManager.check</code> in <code>occ/permissions.py</code>.</p>
+  </header>
+  <div id="app"></div>
+  <noscript>This animation needs JavaScript. The same gates are listed in docs/SECURITY.md.</noscript>
+  <section class="notes">
+    <h2>The gates, in order</h2>
+    <ol>
+      <li><b>Arguments</b>: unknown tool, bad JSON or a pydantic error becomes an <code>ERROR</code> result (no prompt).</li>
+      <li><b><code>tool.validate()</code></b>: calls that cannot succeed are refused before you are asked (an edit to an unread file, a fetch of a private address).</li>
+      <li><b><code>needs_permission()</code></b>: reads inside the project and <code>web_search</code> need none.</li>
+      <li><b><code>--yolo</code></b>: allows everything that got this far.</li>
+      <li><b>Risky pattern or tool warning</b>: forces a prompt, with a red warning and no "always" option.</li>
+      <li><b>Compound command</b>: parsed (never run) into command names; allowed only if every name is allowed.</li>
+      <li><b>Remembered key</b>: a session or project allowance (<code>run_command:ls</code>, <code>web_fetch:docs.python.org</code>).</li>
+      <li><b>No terminal</b> (headless with piped input): denied.</li>
+      <li><b>Ask</b>: <code>[y] once [s] session [p] project [n] no</code>, only the options the tool offers.</li>
+    </ol>
+  </section>
+</div>
+<script src="lib/scene3d.js"></script>
+<script>
+(function () {
+  "use strict";
+  const { Stage, seg, ease, along, pulse, lerp } = Scene3D;
+
+  const GATES = [
+    "arguments ok?", "validate()", "needs permission?", "--yolo?", "risky / warning?",
+    "compound?", "remembered key?", "terminal?", "ask the user",
+  ];
+  const X0 = -9.6, DX = 2.4;
+  const gx = (i) => X0 + i * DX;
+  const Y = 1.0;
+
+  // Three calls. `stop` is the gate where the call leaves; `exit` how it leaves.
+  const CALLS = [
+    { t0: 0.5, label: "read_file app/settings.py", stop: 2, exit: "up", result: "allowed: no_permission_needed" },
+    { t0: 10.5, label: "ls src | head -5", stop: 5, exit: "up", result: "allowed: compound_all_allowed", split: ["ls", "head"] },
+    { t0: 21.5, label: "rm -rf build", stop: 8, exit: "ask", result: "asked: [y] once  [n] no  (no 'always')", risky: true },
+  ];
+  const TRAVEL = 0.75; // seconds per gate
+
+  function gate(r, i, glow, pal, crossed) {
+    const x = gx(i);
+    const color = glow > 0.1 ? pal.assistant : pal.system;
+    for (const dz of [-0.8, 0.8]) r.box(x, 0, dz, 0.16, 1.9, 0.16, { color, glow });
+    r.box(x, 1.9, 0, 0.18, 0.18, 1.8, { color, glow });
+    r.text(x, 2.45, 0, `${i + 1}. ${GATES[i]}`, { size: 0.2, bold: true, color: crossed ? r.pal.muted : undefined });
+    if (crossed) r.line([x - 0.6, 2.45, 0], [x + 0.6, 2.45, 0], { color: pal.danger, width: 2 });
+  }
+
+  function callPosition(c, t) {
+    const travelEnd = c.t0 + (c.stop + 1) * TRAVEL;
+    if (t < c.t0) return null;
+    if (t < travelEnd) {
+      const u = (t - c.t0) / TRAVEL; // gates passed
+      return { p: [X0 - 1.4 + u * DX, Y, 0], gate: Math.floor(u) };
+    }
+    return { p: [gx(c.stop) + 0.6, Y, 0], gate: c.stop, arrived: t - travelEnd };
+  }
+
+  function draw(r, t, pal) {
+    r.floor(12, 0);
+    // which call is active
+    const active = CALLS.filter((c) => t >= c.t0).pop();
+    const at = active ? callPosition(active, t) : null;
+    GATES.forEach((_, i) => {
+      const lit = at && at.gate === i && !at.arrived ? 1 : at && at.arrived !== undefined && i === active.stop ? 0.8 : 0;
+      const crossed = active && active.risky && i === 6 && t > active.t0 + 6 * TRAVEL;
+      gate(r, i, lit, pal, crossed);
+    });
+    r.text(X0 - 1.6, Y + 1.1, 0, "tool call →", { size: 0.24, color: pal.muted });
+
+    if (!active || !at) return;
+    const c = active;
+    const color = c.risky && at.gate >= 4 ? pal.danger : pal.assistant;
+    if (at.arrived === undefined) {
+      r.sphere(at.p[0], at.p[1], at.p[2], 0.32, { color, label: c.label, labelSize: 0.24 });
+      if (c.risky && at.gate >= 4) r.text(at.p[0], Y - 0.7, 0, "warning: matches a risky pattern", { size: 0.22, color: pal.danger, bold: true });
+      return;
+    }
+    const k = ease(seg(at.arrived, 0, 1.4));
+    if (c.split) {
+      // the compound command splits into its command names, each checked against the allowlist
+      const names = c.split;
+      names.forEach((name, j) => {
+        const dy = (j - (names.length - 1) / 2) * 1.3;
+        const p = [gx(c.stop) + 0.6 + k * 1.0, Y + 0.6 + dy * k, 1.6 * k];
+        r.sphere(p[0], p[1], p[2], 0.26, { color: pal.assistant, label: name });
+        if (at.arrived > 1.6) r.text(p[0] + 1.6, p[1], p[2], `run_command:${name}  ✓ allowed`, { size: 0.2, color: pal.ok, alpha: seg(at.arrived, 1.6, 2.2) });
+      });
+      if (at.arrived > 3.2) {
+        const u = ease(seg(at.arrived, 3.2, 4.6));
+        const p = [gx(c.stop) + 1.8, Y + 0.2 + u * 2.6, 0];
+        r.sphere(p[0], p[1], p[2], 0.32, { color: pal.ok, label: c.result, labelColor: pal.ok });
+      }
+      return;
+    }
+    if (c.exit === "up") {
+      const p = [at.p[0], Y + k * 2.6, 0];
+      r.sphere(p[0], p[1], p[2], 0.32, { color: pal.ok, label: k > 0.5 ? c.result : c.label, labelColor: k > 0.5 ? pal.ok : undefined });
+      return;
+    }
+    // ask the user: a prompt panel rises
+    r.sphere(at.p[0], Y, 0, 0.32, { color: pal.danger, label: c.label });
+    const panelH = 1.4 * k;
+    if (panelH > 0.05) {
+      r.box(gx(c.stop) + 2.2, 0.2, 0, 2.6, panelH, 0.12, { color: pal.system, alpha: 0.9 });
+      if (k > 0.8) {
+        r.text(gx(c.stop) + 2.2, 1.35, 0.2, "Allow? rm -rf build", { size: 0.2, plain: true, color: "#ffffff" });
+        r.text(gx(c.stop) + 2.2, 1.0, 0.2, "warning: risky pattern", { size: 0.18, plain: true, color: pal.danger });
+        r.text(gx(c.stop) + 2.2, 0.6, 0.2, "[y] once   [n] no", { size: 0.2, plain: true, color: "#ffffff" });
+      }
+    }
+  }
+
+  new Stage({
+    mount: document.getElementById("app"),
+    duration: 33,
+    ariaLabel: "3D animation of tool calls passing through the permission gates",
+    camera: { yaw: -0.1, pitch: 0.3, dist: 13.5, target: [0.4, 1.4, 0] },
+    steps: [
+      { t: 0, title: "Every call passes the same gates", text: "The agent checks the arguments and runs tool.validate() first, so a call that cannot succeed never reaches you. Then PermissionManager.check runs the remaining gates in order." },
+      { t: 0.6, title: "Route 1: a read inside the project", text: "read_file, glob and grep need no permission inside the project root (paths are resolved first, so '..' cannot escape). The call leaves at gate 3." },
+      { t: 10.5, title: "Route 2: a compound shell command", text: "ls src | head -5 is compound. It is parsed (never run) into command names: bashlex for Git Bash, PowerShell's own parser for PowerShell." },
+      { t: 15.4, title: "Every part must be allowed", text: "Each name maps to a key, run_command:ls and run_command:head. Both were allowed earlier (session or project), so the whole line runs without a prompt. One missing key would mean a prompt with no 'always'." },
+      { t: 21.5, title: "Route 3: a risky command", text: "rm -rf build matches a risky pattern. The warning forces a prompt even if run_command:rm was allowed before, and 'always' is never offered." },
+      { t: 28.3, title: "You decide", text: "The prompt shows the summary, the warning, any diff preview, and only the options this call allows. An unknown answer asks again; closed input or Ctrl+C means no." },
+    ],
+    draw,
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>occ · Fitting the model into 4 GB of GPU memory</title>
+<link rel="stylesheet" href="lib/scene3d.css">
+</head>
+<body>
+<div class="page">
+  <nav><a href="index.html">← all animations</a> · <a href="../MODEL-SERVING.md">MODEL-SERVING.md</a> · <a href="../phase0-findings.md">phase0-findings.md</a></nav>
+  <header>
+    <h1>Fitting the model into 4 GB of GPU memory</h1>
+    <p>Why occ runs MiniCPM5-2B as an 8-bit (Q8_0) file with a 16K context, and what happens when the
+      card runs out of memory. The buffer sizes are the ones llama-server printed at startup in Phase 0;
+      the "Windows and display" block is illustrative, because it changes with what else is open.</p>
+  </header>
+  <div id="app"></div>
+  <noscript>This animation needs JavaScript. The numbers are in docs/MODEL-SERVING.md and docs/phase0-findings.md.</noscript>
+  <section class="notes">
+    <h2>Read more</h2>
+    <ul>
+      <li><a href="https://newsletter.maartengrootendorst.com/p/a-visual-guide-to-quantization">A Visual Guide to Quantization</a> (what Q8_0 and Q4_K_M mean)</li>
+      <li><a href="https://huggingface.co/docs/hub/en/gguf">Hugging Face: GGUF</a> (the file format and its quantization types)</li>
+      <li><a href="https://huggingface.co/docs/transformers/en/kv_cache">Hugging Face: KV cache</a> (why longer context needs more memory)</li>
+    </ul>
+  </section>
+</div>
+<script src="lib/scene3d.js"></script>
+<script>
+(function () {
+  "use strict";
+  const { Stage, seg, ease, lerp } = Scene3D;
+
+  const TOTAL = 4096;           // MiB on the RTX 3050 Ti Laptop GPU
+  const SCALE = 8 / TOTAL;      // world units per MiB: the card is 8 units tall
+  const OTHER = 500;            // Windows, the display and other apps (illustrative)
+  const W = 3.2, D = 2.4;
+
+  // Each configuration: weights, KV cache and compute buffer in MiB, plus a label.
+  const CONFIGS = [
+    { t: 3, name: "F16 weights", weights: 5040, kv: 0, compute: 0, note: "5.04 GB: does not fit at all" },
+    { t: 7, name: "Q8_0 weights", weights: 2280, kv: 0, compute: 0, note: "8-bit: almost the same quality" },
+    { t: 11, name: "B2: Q8_0 · 16K · f16 KV", weights: 2280, kv: 672, compute: 68, note: "the default: 62 tok/s" },
+    { t: 15.5, name: "B3: Q8_0 · 32K · q8_0 KV", weights: 2280, kv: 714, compute: 85, note: "double context, ~10% slower" },
+    { t: 20, name: "B4: Q8_0 · 32K · f16 KV", weights: 2280, kv: 1344, compute: 85, note: "overflows: prefill 3,700 → 770 tok/s" },
+    { t: 25, name: "B5: Q4_K_M · 16K · f16 KV", weights: 1341, kv: 672, compute: 68, note: "45% faster; quality not yet proven" },
+  ];
+
+  function current(t) {
+    let prev = { weights: 0, kv: 0, compute: 0, name: "", note: "" }, cur = prev;
+    for (const c of CONFIGS) if (t >= c.t) { prev = cur; cur = c; }
+    const k = cur.t !== undefined ? ease(seg(t, cur.t, cur.t + 1.2)) : 1;
+    return {
+      weights: lerp(prev.weights, cur.weights, k), kv: lerp(prev.kv, cur.kv, k), compute: lerp(prev.compute, cur.compute, k),
+      name: cur.name, note: cur.note, k,
+    };
+  }
+
+  function draw(r, t, pal) {
+    r.floor(6, 0);
+    const s = current(t);
+    // the card: a glass case 4096 MiB tall
+    r.box(0, 0, 0, W + 0.3, TOTAL * SCALE, D + 0.3, { color: pal.gpu, alpha: 0.12, dashed: true, outline: pal.muted });
+    r.text(0, TOTAL * SCALE + 0.45, 0, "RTX 3050 Ti · 4,096 MiB", { size: 0.3, bold: true });
+    // stacked blocks
+    let y = 0;
+    const block = (mib, color, label, glow) => {
+      if (mib < 1) return;
+      const h = mib * SCALE;
+      const over = y + h > TOTAL * SCALE;
+      r.box(0, y, 0, W, h, D, { color, glow: glow || 0, alpha: 0.95 });
+      r.text(W / 2 + 1.9, y + h / 2, 0, `${label} · ${Math.round(mib).toLocaleString("en-US")} MiB`, { size: 0.22, color: over ? pal.danger : undefined });
+      y += h;
+    };
+    block(OTHER, pal.system, "Windows, display, other apps");
+    block(s.weights, s.weights > 3000 ? pal.danger : pal.assistant, "model weights");
+    block(s.kv, pal.server, "KV cache");
+    block(s.compute, pal.tool, "compute buffer");
+    const used = OTHER + s.weights + s.kv + s.compute;
+    const overflow = used - TOTAL;
+    if (overflow > 1) {
+      // the part that does not fit spills out of the case, in red
+      r.box(0, TOTAL * SCALE, 0, W + 0.5, overflow * SCALE, D + 0.5, { color: pal.danger, alpha: 0.35 + 0.25 * Math.sin(t * 4) ** 2, dashed: true, outline: pal.danger });
+      r.text(-W / 2 - 2.6, TOTAL * SCALE + 0.3, 0, `${Math.round(overflow).toLocaleString("en-US")} MiB too many`, { size: 0.26, color: pal.danger, bold: true });
+      r.text(-W / 2 - 2.6, TOTAL * SCALE - 0.3, 0, "→ paged to system RAM", { size: 0.22, color: pal.danger });
+    } else if (t > 3) {
+      r.text(-W / 2 - 2.4, TOTAL * SCALE - 0.4, 0, `free: ${Math.round(-overflow).toLocaleString("en-US")} MiB`, { size: 0.24, color: pal.ok, bold: true });
+    }
+    if (s.name) {
+      r.text(0, -0.75, D / 2 + 0.6, s.name, { size: 0.3, bold: true, alpha: s.k });
+      r.text(0, -1.25, D / 2 + 0.6, s.note, { size: 0.24, alpha: s.k, color: overflow > 1 ? pal.danger : pal.muted });
+    }
+  }
+
+  new Stage({
+    mount: document.getElementById("app"),
+    duration: 30,
+    ariaLabel: "3D animation of GPU memory use for different model and context settings",
+    camera: { yaw: -0.55, pitch: 0.22, dist: 12.5, target: [0.4, 3.8, 0] },
+    steps: [
+      { t: 0, title: "A 4 GB card", text: "The laptop's RTX 3050 Ti has 4,096 MiB. Windows, the display and open apps take some of it before llama-server starts (about 0.3–0.8 GB here)." },
+      { t: 3, title: "Half precision does not fit", text: "MiniCPM5-2B has 2.5 billion parameters. At 16 bits each (F16) the file is 5.04 GB: more than the whole card." },
+      { t: 7, title: "8-bit weights fit", text: "Q8_0 stores about 8 bits per weight: 2.68 GB on disk, 2,280 MiB on the GPU, with almost no loss in quality. All 43 layers stay on the GPU." },
+      { t: 11, title: "Context needs memory too", text: "The KV cache holds the processed tokens of the conversation. 16,384 tokens in f16 take 672 MiB. This is configuration B2, the default: 62 tok/s generation, about 3,700 tok/s prefill." },
+      { t: 15.5, title: "32K context with an 8-bit cache", text: "Storing the cache in 8 bits (-ctk q8_0 -ctv q8_0) doubles the context for about the same memory (714 MiB). Configuration B3 costs about 10% generation speed." },
+      { t: 20, title: "32K with an f16 cache overflows", text: "B4 needs 1,344 MiB of cache. It still starts, but Windows pages GPU memory to system RAM: prefill drops about 5× (3,700 → 770 tok/s) and the first token takes 5.4 s." },
+      { t: 25, title: "4-bit weights: a future option", text: "Q4_K_M (1,341 MiB) is about 45% faster and frees 1 GB, but in Phase 1 it failed more tool-call checks. Phase 5 retests it before any switch." },
+    ],
+    draw,
+  });
+})();
+</script>
+</body>
+</html>

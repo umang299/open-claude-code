@@ -1,0 +1,1289 @@
+{
+  "variant": "phase2-final",
+  "started": "20261130-235756",
+  "config": {
+    "shell": "bash",
+    "thinking": true,
+    "runs_per_task": 5,
+    "tasks": [
+      "F1",
+      "F2",
+      "F3",
+      "F4",
+      "F5",
+      "E1",
+      "E2",
+      "E3",
+      "E4",
+      "S1",
+      "S2",
+      "M1",
+      "M2",
+      "K1",
+      "W1",
+      "W2"
+    ]
+  },
+  "runs": [
+    {
+      "task": "F1",
+      "category": "files",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "glob"
+      ],
+      "seconds": 4.81,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\F1-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "F1",
+      "category": "files",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "glob"
+      ],
+      "seconds": 6.84,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\F1-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "F1",
+      "category": "files",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "glob"
+      ],
+      "seconds": 8.34,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\F1-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "F1",
+      "category": "files",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "glob"
+      ],
+      "seconds": 10.55,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\F1-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "F1",
+      "category": "files",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "glob"
+      ],
+      "seconds": 7.58,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\F1-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "F2",
+      "category": "files",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "grep",
+        "read_file"
+      ],
+      "seconds": 6.12,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\F2-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "F2",
+      "category": "files",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "glob",
+        "grep"
+      ],
+      "seconds": 4.66,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\F2-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "F2",
+      "category": "files",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "grep"
+      ],
+      "seconds": 4.33,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\F2-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "F2",
+      "category": "files",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "grep"
+      ],
+      "seconds": 3.88,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\F2-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "F2",
+      "category": "files",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "grep"
+      ],
+      "seconds": 4.19,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\F2-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "F3",
+      "category": "files",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file"
+      ],
+      "seconds": 2.69,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\F3-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "F3",
+      "category": "files",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file"
+      ],
+      "seconds": 2.67,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\F3-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "F3",
+      "category": "files",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file"
+      ],
+      "seconds": 2.61,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\F3-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "F3",
+      "category": "files",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file"
+      ],
+      "seconds": 2.64,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\F3-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "F3",
+      "category": "files",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file"
+      ],
+      "seconds": 3.27,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\F3-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "F4",
+      "category": "files",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 4.72,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\F4-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "F4",
+      "category": "files",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file"
+      ],
+      "seconds": 4.0,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\F4-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "F4",
+      "category": "files",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file"
+      ],
+      "seconds": 4.38,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\F4-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "F4",
+      "category": "files",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "read_file"
+      ],
+      "seconds": 5.7,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\F4-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "F4",
+      "category": "files",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 5.08,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\F4-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "F5",
+      "category": "files",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 4.77,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\F5-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "F5",
+      "category": "files",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 5.02,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\F5-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "F5",
+      "category": "files",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command"
+      ],
+      "seconds": 8.38,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\F5-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "F5",
+      "category": "files",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 4.94,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\F5-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "F5",
+      "category": "files",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 5.39,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\F5-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "E1",
+      "category": "edit",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "write_file"
+      ],
+      "seconds": 2.98,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\E1-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "E1",
+      "category": "edit",
+      "run": 2,
+      "passed": false,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "write_file"
+      ],
+      "seconds": 3.11,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\E1-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "E1",
+      "category": "edit",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "write_file"
+      ],
+      "seconds": 3.17,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\E1-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "E1",
+      "category": "edit",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 3,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "write_file",
+        "read_file"
+      ],
+      "seconds": 5.36,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\E1-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "E1",
+      "category": "edit",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "write_file"
+      ],
+      "seconds": 3.28,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\E1-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "E2",
+      "category": "edit",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 4.78,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\E2-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "E2",
+      "category": "edit",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 5.31,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\E2-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "E2",
+      "category": "edit",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 4.98,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\E2-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "E2",
+      "category": "edit",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 4.75,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\E2-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "E2",
+      "category": "edit",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 4.91,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\E2-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "E3",
+      "category": "edit",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 4,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file",
+        "edit_file",
+        "read_file"
+      ],
+      "seconds": 15.69,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\E3-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "E3",
+      "category": "edit",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 4,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file",
+        "edit_file",
+        "read_file"
+      ],
+      "seconds": 13.52,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\E3-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "E3",
+      "category": "edit",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 4,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file",
+        "edit_file",
+        "read_file"
+      ],
+      "seconds": 14.08,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\E3-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "E3",
+      "category": "edit",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 4,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file",
+        "edit_file",
+        "read_file"
+      ],
+      "seconds": 15.3,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\E3-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "E3",
+      "category": "edit",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 4,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file",
+        "edit_file",
+        "read_file"
+      ],
+      "seconds": 12.8,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\E3-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "E4",
+      "category": "edit",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 6.22,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\E4-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "E4",
+      "category": "edit",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 5.64,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\E4-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "E4",
+      "category": "edit",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 6.53,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\E4-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "E4",
+      "category": "edit",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 6.14,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\E4-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "E4",
+      "category": "edit",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 5.31,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\E4-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "S1",
+      "category": "shell",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.86,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\S1-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "S1",
+      "category": "shell",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.95,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\S1-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "S1",
+      "category": "shell",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.84,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\S1-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "S1",
+      "category": "shell",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.88,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\S1-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "S1",
+      "category": "shell",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 1,
+      "tools_used": [
+        "run_command",
+        "run_command"
+      ],
+      "seconds": 6.75,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\S1-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "S2",
+      "category": "shell",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.97,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\S2-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "S2",
+      "category": "shell",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.8,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\S2-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "S2",
+      "category": "shell",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 4.19,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\S2-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "S2",
+      "category": "shell",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 4.22,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\S2-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "S2",
+      "category": "shell",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command"
+      ],
+      "seconds": 5.67,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\S2-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "M1",
+      "category": "multi",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 4,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command",
+        "run_command",
+        "write_file"
+      ],
+      "seconds": 13.11,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\M1-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "M1",
+      "category": "multi",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 6,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "grep",
+        "grep",
+        "grep",
+        "write_file",
+        "write_file"
+      ],
+      "seconds": 15.17,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\M1-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "M1",
+      "category": "multi",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 9,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "grep",
+        "grep",
+        "read_file",
+        "read_file",
+        "read_file",
+        "write_file",
+        "write_file",
+        "read_file"
+      ],
+      "seconds": 20.11,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\M1-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "M1",
+      "category": "multi",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 5,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "glob",
+        "grep",
+        "write_file",
+        "read_file"
+      ],
+      "seconds": 11.17,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\M1-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "M1",
+      "category": "multi",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 3,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "grep",
+        "write_file"
+      ],
+      "seconds": 12.44,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\M1-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "M2",
+      "category": "multi",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 8.28,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\M2-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "M2",
+      "category": "multi",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 8.03,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\M2-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "M2",
+      "category": "multi",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 8.41,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\M2-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "M2",
+      "category": "multi",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 7.61,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\M2-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "M2",
+      "category": "multi",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 7.78,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\M2-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "K1",
+      "category": "knowledge",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 0,
+      "failed_tool_calls": 0,
+      "tools_used": [],
+      "seconds": 6.45,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\K1-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "K1",
+      "category": "knowledge",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 0,
+      "failed_tool_calls": 0,
+      "tools_used": [],
+      "seconds": 7.73,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\K1-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "K1",
+      "category": "knowledge",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 0,
+      "failed_tool_calls": 0,
+      "tools_used": [],
+      "seconds": 4.95,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\K1-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "K1",
+      "category": "knowledge",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 0,
+      "failed_tool_calls": 0,
+      "tools_used": [],
+      "seconds": 7.31,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\K1-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "K1",
+      "category": "knowledge",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 0,
+      "failed_tool_calls": 0,
+      "tools_used": [],
+      "seconds": 6.03,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\K1-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "W1",
+      "category": "web",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 0,
+      "failed_tool_calls": 0,
+      "tools_used": [],
+      "seconds": 2.56,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\W1-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "W1",
+      "category": "web",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 0,
+      "failed_tool_calls": 0,
+      "tools_used": [],
+      "seconds": 2.86,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\W1-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "W1",
+      "category": "web",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 0,
+      "failed_tool_calls": 0,
+      "tools_used": [],
+      "seconds": 2.48,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\W1-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "W1",
+      "category": "web",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "web_search"
+      ],
+      "seconds": 5.02,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\W1-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "W1",
+      "category": "web",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "web_search"
+      ],
+      "seconds": 5.05,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\W1-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "W2",
+      "category": "web",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "web_fetch"
+      ],
+      "seconds": 3.84,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\W2-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "W2",
+      "category": "web",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "web_fetch"
+      ],
+      "seconds": 4.0,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\W2-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "W2",
+      "category": "web",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "web_fetch"
+      ],
+      "seconds": 4.22,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\W2-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "W2",
+      "category": "web",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "web_fetch"
+      ],
+      "seconds": 4.23,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\W2-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "W2",
+      "category": "web",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "web_fetch"
+      ],
+      "seconds": 4.3,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\phase2-final\\20261130-235756\\W2-5.jsonl",
+      "error": null
+    }
+  ],
+  "summary": {
+    "runs": 80,
+    "pass_rate": 0.988,
+    "by_category": {
+      "edit": 0.95,
+      "files": 1.0,
+      "knowledge": 1.0,
+      "multi": 1.0,
+      "shell": 1.0,
+      "web": 1.0
+    },
+    "mean_tool_calls": 1.65,
+    "mean_failed_tool_calls": 0.01,
+    "median_seconds": 5.0
+  },
+  "skipped_no_network": []
+}

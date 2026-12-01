@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>occ · Why the history is append-only (prompt cache)</title>
+<link rel="stylesheet" href="lib/scene3d.css">
+</head>
+<body>
+<div class="page">
+  <nav><a href="index.html">← all animations</a> · <a href="../MODEL-SERVING.md">MODEL-SERVING.md</a> · <a href="../../occ/agent/README.md">occ/agent/README.md</a></nav>
+  <header>
+    <h1>Why the history is append-only</h1>
+    <p>llama-server keeps the processed prompt (its KV cache) from the previous request. If the next
+      request starts with exactly the same tokens, only the new tail is processed. Editing any earlier
+      message throws away everything after it. Left: what occ does. Right: what it must never do.</p>
+  </header>
+  <div id="app"></div>
+  <noscript>This animation needs JavaScript. The same idea is explained in docs/MODEL-SERVING.md, "Prompt cache".</noscript>
+  <section class="notes">
+    <h2>Numbers behind it</h2>
+    <ul>
+      <li>Prefill (reading the prompt) runs at about 3,700 tokens/s on this GPU (Phase 0, row B2). A full 16,384-token context therefore costs about 4.5 s every time it is reprocessed.</li>
+      <li>Phase 1 saw <code>prompt_tokens_details.cached_tokens: 220</code> on a second request: the cache works through <code>/v1/chat/completions</code>.</li>
+      <li>This is why the system prompt holds the date but not the time, why skills changes wait for <code>/clear</code>, and why compaction (Phase 4) must be rare.</li>
+    </ul>
+    <h2>Read more</h2>
+    <ul>
+      <li><a href="https://huggingface.co/docs/transformers/en/kv_cache">Hugging Face: KV cache strategies</a></li>
+      <li><a href="https://github.com/ggml-org/llama.cpp/tree/master/tools/server">llama-server README</a> (search for <code>cache_prompt</code>)</li>
+    </ul>
+  </section>
+</div>
+<script src="lib/scene3d.js"></script>
+<script>
+(function () {
+  "use strict";
+  const { Stage, seg, ease, pulse } = Scene3D;
+
+  const LEFT = -3.4, RIGHT = 3.4, Z = 0, H = 0.42, GAP = 0.06;
+  const ROLES = ["system", "user", "assistant", "tool", "assistant", "user"];
+  const NAMES = ["system prompt", "user", "assistant + tool call", "tool result", "assistant", "user"];
+  const colorOf = (role, pal) => ({ system: pal.system, user: pal.user, assistant: pal.assistant, tool: pal.tool }[role]);
+
+  // state of each slab: "new" (being prefilled), "cached", "edited", or "redo"
+  function slabState(side, i, t) {
+    if (t < 5) return t > 0.6 + i * 0.7 ? "cached" : "new";
+    if (side === "left") return "cached";
+    // right side: message 1 is edited at 12, then every slab from 1 up is reprocessed
+    if (t < 12) return "cached";
+    if (i < 1) return "cached";
+    if (i === 1) return t < 13 ? "edited" : t < 13.6 ? "redo" : "cached";
+    const done = 13.6 + (i - 1) * 0.7;
+    return t < 13 ? "cached" : t < done ? "redo" : "cached";
+  }
+
+  function stackColor(state, role, pal) {
+    if (state === "new" || state === "redo") return pal.warn;
+    if (state === "edited") return pal.danger;
+    return colorOf(role, pal);
+  }
+
+  function drawStack(r, t, x, side, pal) {
+    const n = ROLES.length;
+    for (let i = 0; i < n; i++) {
+      const st = slabState(side, i, t);
+      const y = i * (H + GAP);
+      const glow = st === "cached" ? 0.15 : 0.6;
+      r.box(x, y, Z, 2.8, H, 1.6, { color: stackColor(st, ROLES[i], pal), glow });
+      if (st === "cached" && t > 4.6) r.box(x, y + 0.02, Z + 0.82, 2.9, H - 0.04, 0.02, { color: pal.cached, alpha: 0.9 });
+      r.text(x - 2.4, y + H / 2, Z, NAMES[i], { size: 0.2 });
+    }
+    // the new message appended on the left at t = 8
+    if (side === "left" && t >= 8) {
+      const drop = 1 - ease(seg(t, 8, 8.8));
+      const y = n * (H + GAP) + drop * 2;
+      const busy = t < 10.2;
+      r.box(x, y, Z, 2.8, H, 1.6, { color: busy ? pal.warn : pal.user, glow: busy ? 0.6 : 0.15, alpha: 1 - drop * 0.5 });
+      r.text(x - 2.4, y + H / 2, Z, "new user message", { size: 0.2, alpha: 1 - drop });
+    }
+  }
+
+  function meter(r, t, x, fill, label, pal, color) {
+    const base = [x + 2.1, 0, Z];
+    r.box(base[0], 0, base[2], 0.5, 3.2, 0.5, { color: pal.grid, alpha: 0.35 });
+    if (fill > 0.001) r.box(base[0], 0, base[2], 0.42, 3.2 * fill, 0.42, { color, glow: 0.4 });
+    r.text(base[0], 3.65, base[2], label, { size: 0.22, bold: true });
+  }
+
+  function draw(r, t, pal) {
+    r.floor(8, 0);
+    r.text(LEFT, 4.4, Z, "append-only (what occ does)", { size: 0.3, bold: true, color: pal.ok });
+    r.text(RIGHT, 4.4, Z, "edited mid-history (never)", { size: 0.3, bold: true, color: pal.danger });
+    drawStack(r, t, LEFT, "left", pal);
+    drawStack(r, t, RIGHT, "right", pal);
+
+    // prefill work meters
+    let leftWork = 0, rightWork = 0, leftLabel = "prefill work", rightLabel = "prefill work";
+    if (t < 5) { leftWork = rightWork = ease(seg(t, 0.4, 4.8)); leftLabel = rightLabel = "request 1: all new"; }
+    else if (t < 8) { leftLabel = rightLabel = "cached"; }
+    if (t >= 8) { leftWork = 0.14 * ease(seg(t, 8.8, 10.2)); leftLabel = "request 2: only the new message"; }
+    if (t >= 12) { rightWork = 0.86 * ease(seg(t, 13, 17)); rightLabel = "request 2: everything after the edit"; }
+    meter(r, t, LEFT, leftWork, leftLabel, pal, pal.warn);
+    meter(r, t, RIGHT, rightWork, rightLabel, pal, pal.warn);
+
+    if (t >= 12 && t < 13.6) r.text(RIGHT, 1.0, Z + 1.4, "message 2 changed", { size: 0.24, color: pal.danger, bold: true });
+    if (t >= 17.5) {
+      const a = seg(t, 17.5, 18.3);
+      r.text(LEFT, -0.6, Z + 1.6, "≈ 200 tokens → ≈ 0.05 s", { size: 0.28, alpha: a, color: pal.ok, bold: true });
+      r.text(RIGHT, -0.6, Z + 1.6, "up to 16K tokens → ≈ 4.5 s per step", { size: 0.28, alpha: a, color: pal.danger, bold: true });
+    }
+    if (t >= 21.5) {
+      r.text(0, 5.3, Z, "rule: never edit or reorder a message that was already sent", { size: 0.3, alpha: seg(t, 21.5, 22.3), bold: true });
+    }
+  }
+
+  new Stage({
+    mount: document.getElementById("app"),
+    duration: 26,
+    ariaLabel: "3D animation comparing append-only history with edited history and the prompt cache",
+    camera: { yaw: -0.2, pitch: 0.32, dist: 12, target: [0, 1.8, 0] },
+    steps: [
+      { t: 0, title: "Request 1: everything is new", text: "The first request of a conversation has nothing cached. Every message is prefilled (orange), about 3,700 tokens per second on this GPU." },
+      { t: 5, title: "The server keeps its cache", text: "After answering, llama-server keeps the processed tokens (the KV cache) for this slot. Teal marks cached messages." },
+      { t: 8, title: "Request 2, append-only", text: "occ only adds messages at the end. The new request starts with exactly the same tokens, so only the new tail is processed." },
+      { t: 12, title: "Request 2, if history were edited", text: "Change one early message and the token sequence differs from that point on. The cache is valid only up to the first difference, so everything after it is processed again." },
+      { t: 17.5, title: "What it costs", text: "A typical agent step adds a few hundred tokens: tens of milliseconds. Reprocessing a full 16K context costs about 4.5 s, on every step of every turn." },
+      { t: 21.5, title: "The rule in occ", text: "Agent.history is append-only; check_history() and the append-only test guard it. The system prompt is built once per session. /clear (and Phase 4 compaction) are the only deliberate resets." },
+    ],
+    draw,
+  });
+})();
+</script>
+</body>
+</html>

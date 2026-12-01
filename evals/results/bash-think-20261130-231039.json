@@ -1,0 +1,1301 @@
+{
+  "variant": "bash-think",
+  "started": "20261130-231039",
+  "config": {
+    "shell": "bash",
+    "thinking": true,
+    "runs_per_task": 5,
+    "tasks": [
+      "F1",
+      "F2",
+      "F3",
+      "F4",
+      "F5",
+      "E1",
+      "E2",
+      "E3",
+      "E4",
+      "S1",
+      "S2",
+      "M1",
+      "M2",
+      "K1",
+      "W1",
+      "W2"
+    ]
+  },
+  "runs": [
+    {
+      "task": "F1",
+      "category": "files",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "glob"
+      ],
+      "seconds": 4.72,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\F1-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "F1",
+      "category": "files",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "glob"
+      ],
+      "seconds": 4.73,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\F1-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "F1",
+      "category": "files",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "glob"
+      ],
+      "seconds": 2.41,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\F1-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "F1",
+      "category": "files",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "glob"
+      ],
+      "seconds": 5.11,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\F1-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "F1",
+      "category": "files",
+      "run": 5,
+      "passed": false,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "glob"
+      ],
+      "seconds": 2.7,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\F1-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "F2",
+      "category": "files",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "grep"
+      ],
+      "seconds": 2.27,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\F2-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "F2",
+      "category": "files",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "grep",
+        "read_file"
+      ],
+      "seconds": 3.47,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\F2-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "F2",
+      "category": "files",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 3,
+      "failed_tool_calls": 1,
+      "tools_used": [
+        "grep",
+        "grep",
+        "read_file"
+      ],
+      "seconds": 3.7,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\F2-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "F2",
+      "category": "files",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "read_file"
+      ],
+      "seconds": 4.28,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\F2-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "F2",
+      "category": "files",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "grep"
+      ],
+      "seconds": 2.64,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\F2-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "F3",
+      "category": "files",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file"
+      ],
+      "seconds": 1.5,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\F3-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "F3",
+      "category": "files",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file"
+      ],
+      "seconds": 1.86,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\F3-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "F3",
+      "category": "files",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 1.81,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\F3-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "F3",
+      "category": "files",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file"
+      ],
+      "seconds": 1.83,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\F3-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "F3",
+      "category": "files",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file"
+      ],
+      "seconds": 1.78,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\F3-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "F4",
+      "category": "files",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "read_file"
+      ],
+      "seconds": 5.03,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\F4-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "F4",
+      "category": "files",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file"
+      ],
+      "seconds": 2.41,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\F4-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "F4",
+      "category": "files",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file"
+      ],
+      "seconds": 2.44,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\F4-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "F4",
+      "category": "files",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file"
+      ],
+      "seconds": 3.33,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\F4-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "F4",
+      "category": "files",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.28,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\F4-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "F5",
+      "category": "files",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.02,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\F5-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "F5",
+      "category": "files",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.88,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\F5-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "F5",
+      "category": "files",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.08,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\F5-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "F5",
+      "category": "files",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.08,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\F5-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "F5",
+      "category": "files",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.34,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\F5-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "E1",
+      "category": "edit",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "write_file",
+        "read_file"
+      ],
+      "seconds": 2.59,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\E1-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "E1",
+      "category": "edit",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "write_file"
+      ],
+      "seconds": 1.89,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\E1-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "E1",
+      "category": "edit",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "write_file",
+        "read_file"
+      ],
+      "seconds": 2.62,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\E1-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "E1",
+      "category": "edit",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 3,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "write_file",
+        "read_file"
+      ],
+      "seconds": 3.64,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\E1-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "E1",
+      "category": "edit",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "write_file"
+      ],
+      "seconds": 1.91,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\E1-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "E2",
+      "category": "edit",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 3.38,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\E2-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "E2",
+      "category": "edit",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 3.03,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\E2-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "E2",
+      "category": "edit",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 2.88,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\E2-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "E2",
+      "category": "edit",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 5,
+      "failed_tool_calls": 1,
+      "tools_used": [
+        "run_command",
+        "run_command",
+        "run_command",
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 136.19,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\E2-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "E2",
+      "category": "edit",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 2.88,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\E2-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "E3",
+      "category": "edit",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 4,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file",
+        "edit_file",
+        "read_file"
+      ],
+      "seconds": 10.59,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\E3-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "E3",
+      "category": "edit",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 4,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file",
+        "edit_file",
+        "read_file"
+      ],
+      "seconds": 7.0,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\E3-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "E3",
+      "category": "edit",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 6,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file",
+        "edit_file",
+        "read_file",
+        "edit_file",
+        "read_file"
+      ],
+      "seconds": 10.45,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\E3-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "E3",
+      "category": "edit",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 4,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file",
+        "edit_file",
+        "read_file"
+      ],
+      "seconds": 9.12,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\E3-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "E3",
+      "category": "edit",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 4,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file",
+        "edit_file",
+        "read_file"
+      ],
+      "seconds": 9.05,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\E3-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "E4",
+      "category": "edit",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 3.77,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\E4-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "E4",
+      "category": "edit",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 3.56,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\E4-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "E4",
+      "category": "edit",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 3.42,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\E4-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "E4",
+      "category": "edit",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 3.42,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\E4-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "E4",
+      "category": "edit",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 3.25,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\E4-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "S1",
+      "category": "shell",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.23,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\S1-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "S1",
+      "category": "shell",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.23,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\S1-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "S1",
+      "category": "shell",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command"
+      ],
+      "seconds": 2.78,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\S1-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "S1",
+      "category": "shell",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 3,
+      "failed_tool_calls": 1,
+      "tools_used": [
+        "read_file",
+        "run_command",
+        "run_command"
+      ],
+      "seconds": 7.17,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\S1-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "S1",
+      "category": "shell",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.09,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\S1-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "S2",
+      "category": "shell",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.8,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\S2-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "S2",
+      "category": "shell",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.59,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\S2-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "S2",
+      "category": "shell",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command"
+      ],
+      "seconds": 3.66,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\S2-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "S2",
+      "category": "shell",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.42,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\S2-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "S2",
+      "category": "shell",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.48,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\S2-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "M1",
+      "category": "multi",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 5,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "read_file"
+      ],
+      "seconds": 11.44,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\M1-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "M1",
+      "category": "multi",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 4,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "grep",
+        "run_command",
+        "read_file"
+      ],
+      "seconds": 7.11,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\M1-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "M1",
+      "category": "multi",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 6,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command",
+        "grep",
+        "run_command",
+        "write_file",
+        "read_file"
+      ],
+      "seconds": 11.97,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\M1-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "M1",
+      "category": "multi",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 8,
+      "failed_tool_calls": 2,
+      "tools_used": [
+        "run_command",
+        "run_command",
+        "run_command",
+        "grep",
+        "run_command",
+        "edit_file",
+        "read_file",
+        "write_file"
+      ],
+      "seconds": 12.64,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\M1-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "M1",
+      "category": "multi",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 4,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "grep",
+        "run_command",
+        "write_file"
+      ],
+      "seconds": 6.77,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\M1-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "M2",
+      "category": "multi",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 5.5,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\M2-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "M2",
+      "category": "multi",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 5.5,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\M2-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "M2",
+      "category": "multi",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 5.48,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\M2-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "M2",
+      "category": "multi",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 4.58,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\M2-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "M2",
+      "category": "multi",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 5.58,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\M2-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "K1",
+      "category": "knowledge",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 0,
+      "failed_tool_calls": 0,
+      "tools_used": [],
+      "seconds": 3.39,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\K1-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "K1",
+      "category": "knowledge",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 0,
+      "failed_tool_calls": 0,
+      "tools_used": [],
+      "seconds": 4.52,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\K1-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "K1",
+      "category": "knowledge",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 0,
+      "failed_tool_calls": 0,
+      "tools_used": [],
+      "seconds": 3.48,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\K1-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "K1",
+      "category": "knowledge",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 0,
+      "failed_tool_calls": 0,
+      "tools_used": [],
+      "seconds": 3.33,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\K1-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "K1",
+      "category": "knowledge",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 0,
+      "failed_tool_calls": 0,
+      "tools_used": [],
+      "seconds": 4.25,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\K1-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "W1",
+      "category": "web",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 0,
+      "failed_tool_calls": 0,
+      "tools_used": [],
+      "seconds": 2.66,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\W1-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "W1",
+      "category": "web",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "web_search"
+      ],
+      "seconds": 6.53,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\W1-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "W1",
+      "category": "web",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 0,
+      "failed_tool_calls": 0,
+      "tools_used": [],
+      "seconds": 1.56,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\W1-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "W1",
+      "category": "web",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "web_search"
+      ],
+      "seconds": 5.59,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\W1-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "W1",
+      "category": "web",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "web_search"
+      ],
+      "seconds": 4.2,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\W1-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "W2",
+      "category": "web",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "web_fetch"
+      ],
+      "seconds": 2.44,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\W2-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "W2",
+      "category": "web",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "web_fetch"
+      ],
+      "seconds": 3.34,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\W2-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "W2",
+      "category": "web",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "web_fetch"
+      ],
+      "seconds": 2.45,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\W2-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "W2",
+      "category": "web",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "web_fetch"
+      ],
+      "seconds": 2.72,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\W2-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "W2",
+      "category": "web",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "web_fetch"
+      ],
+      "seconds": 5.02,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\bash-think\\20261130-231039\\W2-5.jsonl",
+      "error": null
+    }
+  ],
+  "summary": {
+    "runs": 80,
+    "pass_rate": 0.988,
+    "by_category": {
+      "edit": 1.0,
+      "files": 0.96,
+      "knowledge": 1.0,
+      "multi": 1.0,
+      "shell": 1.0,
+      "web": 1.0
+    },
+    "mean_tool_calls": 1.79,
+    "mean_failed_tool_calls": 0.06,
+    "median_seconds": 3.36
+  },
+  "skipped_no_network": []
+}

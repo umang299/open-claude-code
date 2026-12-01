@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>occ · One turn of the agent loop</title>
+<link rel="stylesheet" href="lib/scene3d.css">
+</head>
+<body>
+<div class="page">
+  <nav><a href="index.html">← all animations</a> · <a href="../ARCHITECTURE.md">ARCHITECTURE.md</a> · <a href="../../occ/agent/README.md">occ/agent/README.md</a></nav>
+  <header>
+    <h1>One turn of the agent loop</h1>
+    <p>What happens between typing a request and seeing the answer: the history goes to the model,
+      a tool call streams back in fragments, the permission check runs, the tool runs, and the
+      history grows at the end. Code: <code>occ/agent/loop.py</code> (<code>Agent.run_turn</code>) and
+      <code>occ/llm/client.py</code> (<code>LLMClient.stream_chat</code>).</p>
+  </header>
+  <div id="app"></div>
+  <noscript>This animation needs JavaScript. The same steps are written out in occ/agent/README.md.</noscript>
+  <section class="notes">
+    <h2>What to notice</h2>
+    <ul>
+      <li>The model has no memory. Every step sends the <em>whole</em> history; the server's prompt cache makes the repeated prefix cheap (see <a href="prompt-cache.html">the prompt-cache animation</a>).</li>
+      <li>A tool call arrives as several fragments that share an <code>index</code>. Only the first carries the <code>id</code> and the tool name; the argument text is joined and decoded as JSON after the stream ends.</li>
+      <li>Every tool call gets exactly one <code>tool</code> message back, even if it was denied, failed or interrupted. <code>check_history()</code> in <code>loop.py</code> enforces this in the tests.</li>
+      <li>The reasoning is kept on the assistant message that carries tool calls, and dropped from the final answer, because MiniCPM's chat template expects exactly that.</li>
+    </ul>
+  </section>
+</div>
+<script src="lib/scene3d.js"></script>
+<script>
+(function () {
+  "use strict";
+  const { Stage, seg, ease, along, pulse } = Scene3D;
+
+  const USER = [-7, 0, 0], AGENT = [-2.5, 0, 0], SERVER = [4.2, 0, 0];
+  const STACK = [-1.2, 0, -6.2];
+  const GATE = [-3.4, 0, 2.4];
+  const TOOLS = [
+    { name: "run_command", at: [-4.2, 0, 4.6] },
+    { name: "read_file", at: [-1.6, 0, 4.6] },
+    { name: "web_fetch", at: [1.0, 0, 4.6] },
+  ];
+  const SLAB_H = 0.46;
+
+  // Messages in the history, and when each one lands.
+  const HISTORY = [
+    { role: "system", label: "system prompt", at: -1 },
+    { role: "user", label: "user: how many .py files?", at: 2.2 },
+    { role: "assistant", label: "assistant: tool_calls + reasoning", at: 16.8 },
+    { role: "tool", label: "tool: exit_code 0 · 9", at: 17.3 },
+    { role: "assistant", label: "assistant: final answer (no reasoning)", at: 26.2 },
+  ];
+
+  function colorOf(role, pal) {
+    return { system: pal.system, user: pal.user, assistant: pal.assistant, tool: pal.tool }[role];
+  }
+  const top = (n) => [STACK[0], STACK[1] + n * (SLAB_H + 0.04) + 0.1, STACK[2]];
+
+  function drawHistory(r, t, highlightFrom) {
+    let n = 0;
+    HISTORY.forEach((m, i) => {
+      if (t < m.at) return;
+      const drop = 1 - ease(seg(t, m.at, m.at + 0.8));
+      const y = STACK[1] + i * (SLAB_H + 0.04) + drop * 2.5;
+      const hot = highlightFrom !== null && i >= highlightFrom;
+      r.box(STACK[0], y, STACK[2], 2.8, SLAB_H, 1.5, {
+        color: colorOf(m.role, r.pal), alpha: 1 - drop * 0.6, glow: hot ? 0.6 : 0,
+      });
+      r.text(STACK[0] + 3.7, y + SLAB_H / 2, STACK[2], m.label, { size: 0.24, alpha: 1 - drop });
+      n = i + 1;
+    });
+    r.text(STACK[0], top(n)[1] + 0.55, STACK[2], "history (only ever appended to)", { size: 0.26, bold: true });
+    return n;
+  }
+
+  function stream(r, t, t0, t1, from, to, count, color, labels) {
+    for (let k = 0; k < count; k++) {
+      const start = t0 + (k / count) * (t1 - t0 - 1);
+      const u = seg(t, start, start + 1.1);
+      if (u <= 0 || u >= 1) continue;
+      const mid = [(from[0] + to[0]) / 2, Math.max(from[1], to[1]) + 1.4, (from[2] + to[2]) / 2];
+      const p = along([from, mid, to], ease(u));
+      r.sphere(p[0], p[1], p[2], 0.14, { color, label: labels ? labels[k] : undefined, labelSize: 0.2 });
+    }
+  }
+
+  function draw(r, t, pal) {
+    r.floor(9, 0);
+    // actors
+    r.box(...USER, 1.6, 1.6, 1.6, { color: pal.user, label: "you (terminal)" });
+    r.box(...AGENT, 2.2, 1.4, 2.2, { color: pal.assistant, label: "occ: Agent.run_turn", glow: pulse(t, 0, 30) * 0 });
+    r.box(...SERVER, 2.6, 2.4, 2.6, { color: pal.server, label: "llama-server · MiniCPM5-2B (GPU)" });
+    TOOLS.forEach((tool, i) => {
+      const busy = tool.name === "run_command" ? pulse(t, 13.6, 16.2) : 0;
+      r.box(...tool.at, 1.7, 0.9 + busy * 0.25, 1.2, { color: pal.tool, label: tool.name, glow: busy, labelSize: 0.26 });
+    });
+    // permission gate: two posts and a lintel
+    const gateGlow = pulse(t, 11, 14);
+    for (const dx of [-0.9, 0.9]) r.box(GATE[0] + dx, 0, GATE[2], 0.18, 1.8, 0.18, { color: gateGlow > 0.1 ? pal.ok : pal.system, glow: gateGlow });
+    r.box(GATE[0], 1.8, GATE[2], 2.0, 0.2, 0.2, { color: gateGlow > 0.1 ? pal.ok : pal.system, label: "permission check", labelSize: 0.24 });
+
+    // the history stack
+    let highlightFrom = null;
+    if (t >= 3 && t < 7) highlightFrom = 0;
+    if (t >= 20 && t < 23) highlightFrom = 2;
+    drawHistory(r, t, highlightFrom);
+
+    // 1. the request travels from the user to the agent, then onto the stack
+    if (t < 2.3) {
+      const p = along([[USER[0], 1.0, 0], [AGENT[0], 1.2, 0], top(1)], ease(seg(t, 0.2, 2.2)));
+      r.sphere(p[0], p[1], p[2], 0.2, { color: pal.user, label: "\"how many .py files?\"" });
+    }
+    // 2. the whole history goes to the server (prefill)
+    stream(r, t, 3, 7, top(2), [SERVER[0], 1.2, 0], 10, pal.system);
+    if (t > 3 && t < 7) r.text(0.8, 3.2, -2, "POST /v1/chat/completions · messages + tool schemas", { size: 0.24, alpha: pulse(t, 3, 7) * 1.2 });
+    // 3. the reply streams back: reasoning, then the tool-call fragments
+    stream(r, t, 7, 9.4, [SERVER[0], 1.2, 0], [AGENT[0] + 1, 1.2, 0], 5, pal.muted);
+    const frags = ['{', '"command":', '"ls *.py', '| wc -l"', '}'];
+    stream(r, t, 8.6, 11.4, [SERVER[0], 1.4, 0], [AGENT[0], 2.4, 0], 5, pal.assistant, frags);
+    if (t > 9.6 && t < 12) {
+      const k = ease(seg(t, 9.6, 11.2));
+      r.box(AGENT[0], 1.9, 0, 0.5 + 1.8 * k, 0.3, 0.6, { color: pal.assistant, alpha: 0.85, label: k > 0.9 ? "ToolCall index 0: run_command" : "joining fragments by index…", labelSize: 0.22 });
+    }
+    // 4. permission, run, result
+    if (t >= 11.4 && t < 13.8) {
+      const p = along([[AGENT[0], 1.6, 0], [GATE[0], 1.0, GATE[2]]], ease(seg(t, 11.4, 12.6)));
+      r.sphere(p[0], p[1], p[2], 0.22, { color: pal.assistant, label: t > 12.6 ? "allowed (y)" : "run_command", labelColor: t > 12.6 ? pal.ok : undefined });
+    }
+    if (t >= 13.2 && t < 14.4) {
+      const p = along([[GATE[0], 1.0, GATE[2]], [TOOLS[0].at[0], 1.3, TOOLS[0].at[2]]], ease(seg(t, 13.2, 14.2)));
+      r.sphere(p[0], p[1], p[2], 0.22, { color: pal.assistant });
+    }
+    if (t >= 15.6 && t < 17.4) {
+      const p = along([[TOOLS[0].at[0], 1.3, TOOLS[0].at[2]], [AGENT[0], 1.6, 1.2], top(2)], ease(seg(t, 15.6, 17.2)));
+      r.sphere(p[0], p[1], p[2], 0.22, { color: pal.tool, label: "result: 9" });
+    }
+    // 5. second request: only the new messages need prefill
+    stream(r, t, 19.6, 23, top(4), [SERVER[0], 1.2, 0], 6, pal.tool);
+    if (t > 19.6 && t < 23.2) r.text(0.6, 3.3, -2, "same prefix → served from cache; only new messages prefilled", { size: 0.24, alpha: pulse(t, 19.6, 23.2) * 1.2 });
+    // 6. the final answer streams to the user
+    stream(r, t, 23, 26.4, [SERVER[0], 1.2, 0], [USER[0], 1.1, 0], 7, pal.assistant, ["There", "are", "9", "Python", "files", "in", "src."]);
+
+    // 7. stop rules
+    if (t > 26.8) {
+      const a = seg(t, 26.8, 27.6);
+      const rules = ["answered (no tool calls)", "step limit: 25", "same call 3× in a row", "4 failed calls in a row", "Ctrl+C", "server error"];
+      rules.forEach((s, i) => {
+        const ang = (i / rules.length) * Math.PI * 2;
+        r.text(AGENT[0] + Math.cos(ang) * 2.6, 2.9 + Math.sin(ang) * 0.5, Math.sin(ang) * 2.2, s, { size: 0.22, alpha: a, color: i === 0 ? pal.ok : pal.warn });
+      });
+    }
+  }
+
+  new Stage({
+    mount: document.getElementById("app"),
+    duration: 32,
+    ariaLabel: "3D animation of one agent-loop turn in occ",
+    camera: { yaw: -0.45, pitch: 0.5, dist: 13.5, target: [-1.2, 1.2, 0.3] },
+    steps: [
+      { t: 0, title: "A request arrives", text: "You type a request. Agent.run_turn appends it to the history as a user message. History[0] is always the system prompt." },
+      { t: 3, title: "The whole history goes to the model", text: "LLMClient.stream_chat sends every message plus the 8 tool schemas. The model keeps no state between requests: the history is its memory." },
+      { t: 7, title: "The reply streams back", text: "Server-sent events arrive token by token. Thinking arrives as reasoning_content (the spinner); visible text as content." },
+      { t: 8.6, title: "A tool call arrives in fragments", text: "delta.tool_calls fragments share an index. The first carries the id and name; the rest carry pieces of the arguments, joined and decoded as JSON after the stream ends." },
+      { t: 11.4, title: "Validate, then ask permission", text: "The arguments are checked against the tool's pydantic model and tool.validate(); then PermissionManager.check decides, asking you if needed." },
+      { t: 13.2, title: "The tool runs", text: "run_command starts Git Bash in a Windows job object, waits with a Ctrl+C-safe poll loop, and returns exit code, cwd and (truncated) output." },
+      { t: 17, title: "History grows at the end", text: "An assistant message with tool_calls and its reasoning, then one tool message per call, matched by tool_call_id. Nothing earlier is ever edited." },
+      { t: 19.6, title: "Next step: ask the model again", text: "The loop repeats. Because the history only grew, the server reuses its cached prefix and only processes the new messages." },
+      { t: 23, title: "The final answer streams to you", text: "No tool calls this time, so the turn ends. The final answer is stored without its reasoning." },
+      { t: 26.8, title: "Why a turn can stop", text: "answered; 25 steps; the same call 3 times in a row; 4 failed calls in a row (denials don't count); Ctrl+C; or a server error. Every stop leaves the history valid." },
+    ],
+    draw,
+  });
+})();
+</script>
+</body>
+</html>

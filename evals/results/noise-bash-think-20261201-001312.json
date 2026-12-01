@@ -1,0 +1,688 @@
+{
+  "variant": "noise-bash-think",
+  "started": "20261201-001312",
+  "config": {
+    "shell": "bash",
+    "thinking": true,
+    "runs_per_task": 10,
+    "tasks": [
+      "F4",
+      "F5",
+      "M1",
+      "S2"
+    ]
+  },
+  "runs": [
+    {
+      "task": "F4",
+      "category": "files",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 6,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command",
+        "run_command"
+      ],
+      "seconds": 15.3,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\F4-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "F4",
+      "category": "files",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.97,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\F4-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "F4",
+      "category": "files",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file"
+      ],
+      "seconds": 2.67,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\F4-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "F4",
+      "category": "files",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file"
+      ],
+      "seconds": 3.89,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\F4-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "F4",
+      "category": "files",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.44,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\F4-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "F4",
+      "category": "files",
+      "run": 6,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 3,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "read_file",
+        "read_file"
+      ],
+      "seconds": 5.59,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\F4-6.jsonl",
+      "error": null
+    },
+    {
+      "task": "F4",
+      "category": "files",
+      "run": 7,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command"
+      ],
+      "seconds": 3.69,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\F4-7.jsonl",
+      "error": null
+    },
+    {
+      "task": "F4",
+      "category": "files",
+      "run": 8,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 3,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command",
+        "run_command"
+      ],
+      "seconds": 9.2,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\F4-8.jsonl",
+      "error": null
+    },
+    {
+      "task": "F4",
+      "category": "files",
+      "run": 9,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 3,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command",
+        "run_command"
+      ],
+      "seconds": 9.7,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\F4-9.jsonl",
+      "error": null
+    },
+    {
+      "task": "F4",
+      "category": "files",
+      "run": 10,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file"
+      ],
+      "seconds": 2.41,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\F4-10.jsonl",
+      "error": null
+    },
+    {
+      "task": "F5",
+      "category": "files",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 4.27,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\F5-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "F5",
+      "category": "files",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.88,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\F5-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "F5",
+      "category": "files",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.42,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\F5-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "F5",
+      "category": "files",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.05,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\F5-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "F5",
+      "category": "files",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.78,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\F5-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "F5",
+      "category": "files",
+      "run": 6,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.12,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\F5-6.jsonl",
+      "error": null
+    },
+    {
+      "task": "F5",
+      "category": "files",
+      "run": 7,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command"
+      ],
+      "seconds": 8.22,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\F5-7.jsonl",
+      "error": null
+    },
+    {
+      "task": "F5",
+      "category": "files",
+      "run": 8,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.31,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\F5-8.jsonl",
+      "error": null
+    },
+    {
+      "task": "F5",
+      "category": "files",
+      "run": 9,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.84,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\F5-9.jsonl",
+      "error": null
+    },
+    {
+      "task": "F5",
+      "category": "files",
+      "run": 10,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 4.31,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\F5-10.jsonl",
+      "error": null
+    },
+    {
+      "task": "M1",
+      "category": "multi",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 4,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "grep",
+        "write_file",
+        "read_file"
+      ],
+      "seconds": 8.64,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\M1-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "M1",
+      "category": "multi",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 4,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command",
+        "write_file",
+        "read_file"
+      ],
+      "seconds": 7.94,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\M1-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "M1",
+      "category": "multi",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 6,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "grep",
+        "run_command",
+        "read_file",
+        "edit_file",
+        "read_file"
+      ],
+      "seconds": 11.11,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\M1-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "M1",
+      "category": "multi",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 3,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command",
+        "write_file"
+      ],
+      "seconds": 7.14,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\M1-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "M1",
+      "category": "multi",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 4,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "grep",
+        "write_file",
+        "read_file"
+      ],
+      "seconds": 7.2,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\M1-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "M1",
+      "category": "multi",
+      "run": 6,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 3,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "grep",
+        "write_file"
+      ],
+      "seconds": 7.81,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\M1-6.jsonl",
+      "error": null
+    },
+    {
+      "task": "M1",
+      "category": "multi",
+      "run": 7,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 11,
+      "failed_tool_calls": 2,
+      "tools_used": [
+        "run_command",
+        "grep",
+        "run_command",
+        "grep",
+        "read_file",
+        "read_file",
+        "read_file",
+        "run_command",
+        "run_command",
+        "run_command",
+        "read_file"
+      ],
+      "seconds": 14.36,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\M1-7.jsonl",
+      "error": null
+    },
+    {
+      "task": "M1",
+      "category": "multi",
+      "run": 8,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 4,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "grep",
+        "run_command",
+        "read_file"
+      ],
+      "seconds": 7.67,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\M1-8.jsonl",
+      "error": null
+    },
+    {
+      "task": "M1",
+      "category": "multi",
+      "run": 9,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 5,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "glob",
+        "grep",
+        "write_file",
+        "read_file"
+      ],
+      "seconds": 6.5,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\M1-9.jsonl",
+      "error": null
+    },
+    {
+      "task": "M1",
+      "category": "multi",
+      "run": 10,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 7,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "grep",
+        "read_file",
+        "read_file",
+        "read_file",
+        "write_file",
+        "read_file"
+      ],
+      "seconds": 8.41,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\M1-10.jsonl",
+      "error": null
+    },
+    {
+      "task": "S2",
+      "category": "shell",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.73,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\S2-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "S2",
+      "category": "shell",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.72,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\S2-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "S2",
+      "category": "shell",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.72,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\S2-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "S2",
+      "category": "shell",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.55,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\S2-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "S2",
+      "category": "shell",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.58,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\S2-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "S2",
+      "category": "shell",
+      "run": 6,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.58,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\S2-6.jsonl",
+      "error": null
+    },
+    {
+      "task": "S2",
+      "category": "shell",
+      "run": 7,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command"
+      ],
+      "seconds": 3.64,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\S2-7.jsonl",
+      "error": null
+    },
+    {
+      "task": "S2",
+      "category": "shell",
+      "run": 8,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command"
+      ],
+      "seconds": 4.39,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\S2-8.jsonl",
+      "error": null
+    },
+    {
+      "task": "S2",
+      "category": "shell",
+      "run": 9,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command"
+      ],
+      "seconds": 3.77,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\S2-9.jsonl",
+      "error": null
+    },
+    {
+      "task": "S2",
+      "category": "shell",
+      "run": 10,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command"
+      ],
+      "seconds": 3.72,
+      "audit_path": "D:\\open-claude-code\\evals\\results\\audit\\noise-bash-think\\20261201-001312\\S2-10.jsonl",
+      "error": null
+    }
+  ],
+  "summary": {
+    "runs": 40,
+    "pass_rate": 1.0,
+    "by_category": {
+      "files": 1.0,
+      "multi": 1.0,
+      "shell": 1.0
+    },
+    "mean_tool_calls": 2.45,
+    "mean_failed_tool_calls": 0.05,
+    "median_seconds": 3.83
+  },
+  "skipped_no_network": []
+}

@@ -1,0 +1,10 @@
+.venv/
+.local/
+.claude/settings.local.json
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.occ/
+evals/results/audit/

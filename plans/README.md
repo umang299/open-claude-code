@@ -1,0 +1,22 @@
+# `plans/`: what each phase was asked to build
+
+These are the agreed plans, written by the project manager for the intern who builds each phase.
+They are **records of intent**: what was asked, the interfaces that were fixed, and the decision
+rules agreed *before* experiments ran. What actually happened is in the matching report in `docs/`.
+Plans are not reformatted or rewritten after the fact; changes are added as dated review notes.
+
+| File | Phase | What it fixes | Outcome |
+|---|---|---|---|
+| [high-level-plan.md](high-level-plan.md) | all | The architecture, the decision table, the phase list, risks. **Kept up to date.** | n/a |
+| [phase-0-intern-guide.md](phase-0-intern-guide.md) | 0 | Model serving spike: install, benchmark, tool-call and thinking investigation | ✅ [phase0-findings.md](../docs/phase0-findings.md) |
+| [phase-1-intern-guide.md](phase-1-intern-guide.md) | 1 | Package layout, layer rules, **the core interfaces** (§6), agent loop, `run_command`, permissions, REPL, the thinking experiment | ✅ [phase1-report.md](../docs/phase1-report.md) |
+| [phase-2-intern-guide.md](phase-2-intern-guide.md) | 2 | File and web tools, the eval suite, the shell experiment and its rules, saved permissions, compound commands | ✅ [phase2-report.md](../docs/phase2-report.md) |
+| [phase-2-closeout.md](phase-2-closeout.md) | 2 | Smart App Control (no native dependencies), local-address guard, API key, small fixes, eval re-run | ✅ in [phase2-report.md §11](../docs/phase2-report.md); keyboard demos pending |
+| [phase-3-intern-guide.md](phase-3-intern-guide.md) | 3 | Skills: loader, project trust, `skill` tool, index, slash skills, built-in skills, skill evals | planned |
+
+Phases 4 (long conversations and sessions) and 5 (hardening, a larger eval suite) are outlined in the
+high-level plan; their guides are written when the previous phase closes.
+
+**How to use these as a developer:** when you need to know *why an interface looks the way it does*,
+the "Interfaces" section of the phase that introduced it explains it. When you need the *current*
+behaviour, the code, its docstrings and the component READMEs win.

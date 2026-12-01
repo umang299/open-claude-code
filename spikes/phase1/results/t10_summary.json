@@ -1,0 +1,107 @@
+{
+  "name": "t10_summary",
+  "saved_at_utc": "2026-11-30T16:04:07+00:00",
+  "data": {
+    "experiment_A": {
+      "think_on": {
+        "runs": 120,
+        "correct": 120,
+        "correct_rate": 1.0,
+        "refusals_E1_E2": 0,
+        "invented_E3_E4": 0,
+        "median_seconds": 1.36,
+        "per_case": {
+          "E1": {
+            "correct": 30
+          },
+          "E2": {
+            "correct": 30
+          },
+          "E3": {
+            "correct": 30
+          },
+          "E4": {
+            "correct": 30
+          }
+        }
+      },
+      "think_off": {
+        "runs": 120,
+        "correct": 120,
+        "correct_rate": 1.0,
+        "refusals_E1_E2": 0,
+        "invented_E3_E4": 0,
+        "median_seconds": 0.52,
+        "per_case": {
+          "E1": {
+            "correct": 30
+          },
+          "E2": {
+            "correct": 30
+          },
+          "E3": {
+            "correct": 30
+          },
+          "E4": {
+            "correct": 30
+          }
+        }
+      },
+      "decision": {
+        "rule": "thinking OFF only if invented(off) <= invented(on) and refusals(off) <= refusals(on)+1",
+        "invented_on": 0,
+        "invented_off": 0,
+        "refusals_on": 0,
+        "refusals_off": 0,
+        "thinking_default": false,
+        "thinking_default_text": "off"
+      }
+    },
+    "experiment_B": {
+      "thinking_used": "off",
+      "with_line": {
+        "runs": 60,
+        "correct": 60,
+        "correct_rate": 1.0,
+        "refusals_E1_E2": 0,
+        "invented_E3_E4": 0,
+        "median_seconds": 0.32,
+        "per_case": {
+          "E1": {
+            "correct": 30
+          },
+          "E2": {
+            "correct": 30
+          },
+          "E3": {},
+          "E4": {}
+        }
+      },
+      "without_line": {
+        "runs": 60,
+        "correct": 60,
+        "correct_rate": 1.0,
+        "refusals_E1_E2": 0,
+        "invented_E3_E4": 0,
+        "median_seconds": 0.27,
+        "per_case": {
+          "E1": {
+            "correct": 30
+          },
+          "E2": {
+            "correct": 30
+          },
+          "E3": {},
+          "E4": {}
+        }
+      },
+      "decision": {
+        "rule": "keep the line if it reduces refusals; if no difference, keep it anyway",
+        "refusals_with_line": 0,
+        "refusals_without_line": 0,
+        "decision": "keep anyway (no difference in refusals: it did not help)",
+        "keep_line": true
+      }
+    }
+  }
+}

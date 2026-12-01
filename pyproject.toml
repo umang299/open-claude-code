@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "occ"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "typer>=0.12",
+    "rich>=13",
+    "prompt_toolkit>=3",
+    "httpx>=0.27",
+    "pydantic>=2.6",
+    "beautifulsoup4>=4.12",
+    "markdownify>=1.0",
+    "bashlex>=0.18",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "respx>=0.21", "ruff>=0.5"]
+
+[project.scripts]
+occ = "occ.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["occ*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+# spikes/phase0 is the Phase 0 record: kept exactly as it was run, so it is not linted.
+# plans/ and docs/ are not code; agreed plans are never reformatted.
+extend-exclude = ["spikes/phase0", "plans", "docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "BLE"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "live: needs a running llama-server (run with OCC_LIVE=1)",
+    "slow: starts real PowerShell or Git Bash processes (run with OCC_SLOW=1)",
+]

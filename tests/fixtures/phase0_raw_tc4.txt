@@ -1,0 +1,5 @@
+The user wants to know the weather in Paris and Tokyo. I'll make two function calls to get_weather for each city.
+</think>
+
+<function name="get_weather"><param name="city">Paris</param></function>
+<function name="get_weather"><param name="city">Tokyo</param></function><|im_end|>

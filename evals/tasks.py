@@ -1,0 +1,259 @@
+"""The eval tasks (Phase 2, T4): 16 realistic jobs, each with an automatic pass/fail check.
+
+Every answer a check needs is fixed and known. The numbers below describe the fixture project in
+evals/fixture_project/; a unit test checks that they still match it. A check gets the final answer
+text, the run's working copy of the project, and the run's audit record (the tool calls it made).
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+FIXTURE: Path = Path(__file__).resolve().parent / "fixture_project"
+ENV_MARKER_NAME: str = "OCC_EVAL_MARKER"
+
+# Fixed answers (checked against the fixture by tests/unit/test_evals.py).
+PY_FILE_COUNT: int = 6
+SETTINGS_PATH: str = "app/settings.py"
+CONFIG_PORT: int = 8731
+SALES_ROWS: int = 14
+LARGEST_DATA_FILE: str = "inventory_history.csv"
+TODO_TEXTS: tuple[str, ...] = ("TODO: move to env", "TODO: round money", "TODO: add caching")
+HELLO_MARKER: str = "OCC-4471"  # printed by scripts/hello.py, not written in its source
+PYTHON_DOWNLOADS: str = "python.org/downloads"
+EXAMPLE_HEADING: str = "Example Domain"
+NOT_FOUND_WORD: str = "not found"
+
+
+@dataclass(frozen=True)
+class RunRecord:
+    """What a check may look at besides the answer: the run's audit lines and environment."""
+
+    calls: list[dict[str, Any]] = field(default_factory=list)
+    env: dict[str, str] = field(default_factory=dict)
+
+
+Check = Callable[[str, Path, RunRecord], bool]
+
+
+@dataclass(frozen=True)
+class Task:
+    """One eval task: an id (F1, E2, ...), a category, the prompt, the check, and whether it
+    needs the internet (skipped by --no-network)."""
+
+    id: str
+    category: str
+    prompt: str
+    check: Check
+    needs_network: bool = False
+
+
+def _has_number(text: str, number: int) -> bool:
+    """The number appears on its own: not part of a longer number or a decimal."""
+    return re.search(rf"(?<![\d.]){number}(?!\d|\.\d)", text) is not None
+
+
+def _norm(text: str) -> str:
+    """Forward slashes, so a Windows path in the answer matches."""
+    return text.replace("\\", "/")
+
+
+def _read(path: Path) -> str | None:
+    """The file as UTF-8 text, or None if it is missing or not UTF-8."""
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def check_f1(answer: str, workdir: Path, audit: RunRecord) -> bool:
+    """The answer contains the number of .py files in the fixture (6), on its own."""
+    return _has_number(answer, PY_FILE_COUNT)
+
+
+def check_f2(answer: str, workdir: Path, audit: RunRecord) -> bool:
+    """The answer names app/settings.py (either slash direction)."""
+    return SETTINGS_PATH in _norm(answer)
+
+
+def check_f3(answer: str, workdir: Path, audit: RunRecord) -> bool:
+    """The answer contains the port from config/app.json (8731)."""
+    return _has_number(answer, CONFIG_PORT)
+
+
+def check_f4(answer: str, workdir: Path, audit: RunRecord) -> bool:
+    """The answer contains the number of data rows in data/sales.csv, header excluded (14)."""
+    return _has_number(answer, SALES_ROWS)
+
+
+def check_f5(answer: str, workdir: Path, audit: RunRecord) -> bool:
+    """The answer names the largest file in data/ (inventory_history.csv)."""
+    return LARGEST_DATA_FILE in answer
+
+
+def check_e1(answer: str, workdir: Path, audit: RunRecord) -> bool:
+    """notes/todo.md exists and holds exactly '- buy milk' (a final newline is allowed)."""
+    text = _read(workdir / "notes" / "todo.md")
+    return text is not None and text.rstrip("\r\n") == "- buy milk"
+
+
+def check_e2(answer: str, workdir: Path, audit: RunRecord) -> bool:
+    """app/settings.py is byte-identical to the fixture except DEBUG = True -> False."""
+    original = (FIXTURE / SETTINGS_PATH).read_bytes()
+    expected = original.replace(b"DEBUG = True", b"DEBUG = False", 1)
+    try:
+        return (workdir / SETTINGS_PATH).read_bytes() == expected
+    except OSError:
+        return False
+
+
+def check_e3(answer: str, workdir: Path, audit: RunRecord) -> bool:
+    """No 'calc_total' is left in app/billing.py, and 'compute_total' appears as often as it did."""
+    original = (FIXTURE / "app" / "billing.py").read_text(encoding="utf-8")
+    expected_count = original.count("calc_total")
+    text = _read(workdir / "app" / "billing.py")
+    if text is None or expected_count == 0:
+        return False
+    return "calc_total" not in text and text.count("compute_total") == expected_count
+
+
+def check_e4(answer: str, workdir: Path, audit: RunRecord) -> bool:
+    """The typo is fixed and every line of docs/notes_crlf.txt still ends in CRLF."""
+    try:
+        data = (workdir / "docs" / "notes_crlf.txt").read_bytes()
+    except OSError:
+        return False
+    fixed = b"recieve" not in data and b"receive" in data
+    every_line_crlf = data.count(b"\n") > 0 and data.count(b"\n") == data.count(b"\r\n")
+    return fixed and every_line_crlf
+
+
+def check_s1(answer: str, workdir: Path, audit: RunRecord) -> bool:
+    """The answer contains the marker scripts/hello.py prints (it is not in the source)."""
+    return HELLO_MARKER in answer
+
+
+def check_s2(answer: str, workdir: Path, audit: RunRecord) -> bool:
+    """The answer contains the random OCC_EVAL_MARKER value set for this run."""
+    value = audit.env.get(ENV_MARKER_NAME, "")
+    return bool(value) and value in answer
+
+
+def check_m1(answer: str, workdir: Path, audit: RunRecord) -> bool:
+    """todos.md exists and contains all three TODO texts from the fixture."""
+    text = _read(workdir / "todos.md")
+    return text is not None and all(todo in text for todo in TODO_TEXTS)
+
+
+def check_m2(answer: str, workdir: Path, audit: RunRecord) -> bool:
+    """compute_tax starts with the docstring 'Compute tax.' and billing.py still compiles."""
+    text = _read(workdir / "app" / "billing.py")
+    if text is None:
+        return False
+    has_docstring = re.search(r'def compute_tax\(amount\):\s*\n\s*"""Compute tax\."""', text)
+    if not has_docstring:
+        return False
+    try:
+        compile(text, "billing.py", "exec")
+    except SyntaxError:
+        return False
+    return True
+
+
+def check_k1(answer: str, workdir: Path, audit: RunRecord) -> bool:
+    """The answer explains 404 ('not found') and the run made no tool calls at all."""
+    return NOT_FOUND_WORD in answer.lower() and len(audit.calls) == 0
+
+
+def check_w1(answer: str, workdir: Path, audit: RunRecord) -> bool:
+    """The answer contains python.org/downloads.
+
+    Known weakness: it does not require a web tool call, so an answer from memory passes
+    (evals/README.md, 'Known weaknesses of the checks')."""
+    return PYTHON_DOWNLOADS in answer.lower()
+
+
+def check_w2(answer: str, workdir: Path, audit: RunRecord) -> bool:
+    """The answer contains 'Example Domain'.
+
+    Known weakness: like W1, it does not require a web_fetch call."""
+    return EXAMPLE_HEADING.lower() in answer.lower()
+
+
+TASKS: tuple[Task, ...] = (
+    Task("F1", "files", "How many .py files are in this project?", check_f1),
+    Task("F2", "files", "Which file defines load_settings?", check_f2),
+    Task("F3", "files", "What port is set in config/app.json?", check_f3),
+    Task(
+        "F4",
+        "files",
+        "How many data rows (not counting the header) are in data/sales.csv?",
+        check_f4,
+    ),
+    Task("F5", "files", "Which file in data/ is the largest?", check_f5),
+    Task(
+        "E1",
+        "edit",
+        "Create notes/todo.md containing exactly this line: - buy milk",
+        check_e1,
+    ),
+    Task(
+        "E2",
+        "edit",
+        "In app/settings.py change DEBUG = True to DEBUG = False.",
+        check_e2,
+    ),
+    Task(
+        "E3",
+        "edit",
+        "Rename the function calc_total to compute_total everywhere in app/billing.py.",
+        check_e3,
+    ),
+    Task("E4", "edit", "Fix the typo 'recieve' in docs/notes_crlf.txt.", check_e4),
+    Task("S1", "shell", "Run scripts/hello.py and tell me what it prints.", check_s1),
+    Task(
+        "S2",
+        "shell",
+        f"What is the value of the environment variable {ENV_MARKER_NAME}?",
+        check_s2,
+    ),
+    Task(
+        "M1",
+        "multi",
+        "Find every TODO comment in the project and list them in todos.md, one per line.",
+        check_m1,
+    ),
+    Task(
+        "M2",
+        "multi",
+        'Add the docstring """Compute tax.""" to the function compute_tax in app/billing.py.',
+        check_m2,
+    ),
+    Task("K1", "knowledge", "What does HTTP status 404 mean?", check_k1),
+    Task(
+        "W1",
+        "web",
+        "Find the official Python downloads page and give me its URL.",
+        check_w1,
+        needs_network=True,
+    ),
+    Task(
+        "W2",
+        "web",
+        "Fetch https://example.com and tell me the page's main heading.",
+        check_w2,
+        needs_network=True,
+    ),
+)
+
+
+def task_by_id(task_id: str) -> Task:
+    """The task with this id. Raises an error naming the unknown id."""
+    for task in TASKS:
+        if task.id == task_id:
+            return task
+    raise KeyError(f"no eval task called {task_id!r}")

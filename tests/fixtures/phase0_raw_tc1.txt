@@ -1,0 +1,4 @@
+The user is asking about the weather in Paris. I'll use the get_weather function to fetch that information.
+</think>
+
+<function name="get_weather"><param name="city">Paris</param></function><|im_end|>

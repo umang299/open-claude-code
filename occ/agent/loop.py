@@ -1,0 +1,376 @@
+"""The agent loop: history, one turn at a time, tool execution, and the stop rules.
+
+A turn is everything after one user message. The loop asks the model, runs the tools it asks for,
+appends the results, and repeats until the model answers without a tool call, or until a limit
+stops it. The history is only ever appended to, so the server's prompt cache stays valid.
+
+The agent never prints. It reports through `emit` (see events.py). Every tool call, including a
+denied one, is written to the audit log when one is given.
+
+The history invariants this module keeps (checked by `check_history` in every agent test) and the
+reasons for them are in occ/agent/README.md and docs/ARCHITECTURE.md section 4. Animated:
+docs/animations/agent-loop.html.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+from pydantic import ValidationError
+
+from occ.agent.events import (
+    Event,
+    Notice,
+    ReasoningDelta,
+    StepStarted,
+    StopReason,
+    TextDelta,
+    ToolCallFinished,
+    ToolCallStarted,
+    TurnFinished,
+)
+from occ.agent.prompts import build_system_prompt
+from occ.appcontrol import explain_import_error
+from occ.audit import AuditLog
+from occ.config import OccConfig
+from occ.llm.client import ChatModel, LLMError
+from occ.llm.types import AssistantTurn, ToolCall, Usage
+from occ.permissions import PermissionManager
+from occ.tools.base import ToolContext, ToolResult
+from occ.tools.registry import ToolRegistry
+
+log = logging.getLogger(__name__)
+
+INTERRUPTED_TEXT: str = "ERROR: interrupted by the user"
+NOT_RUN_TEXT: str = "ERROR: not run (turn stopped)"
+DENIED_TEXT: str = (
+    "ERROR: the user denied this action. Do not retry it; ask the user or continue another way."
+)
+NO_TERMINAL_NOTICE: str = (
+    "a tool needs the user's permission, but there is no terminal to ask. "
+    "Start occ in a terminal, or use --yolo to allow tool calls without asking."
+)
+REPEAT_LIMIT: int = 3  # the same call this many steps in a row stops the turn
+DENIAL_REASONS: frozenset[str] = frozenset({"denied_by_user", "no_terminal"})
+
+
+@dataclass
+class TurnOutcome:
+    """What a turn ended with. `final_text` is the model's last visible text."""
+
+    final_text: str
+    stop_reason: StopReason
+
+
+@dataclass
+class _Executed:
+    """One call's result, plus what the audit log and the failure guard need to know."""
+
+    result: ToolResult
+    reason: str | None  # the permission decision, or None if the call never reached the check
+
+    @property
+    def denied(self) -> bool:
+        """True if the user (or the lack of a terminal) refused the call. Denials do not count
+        towards the consecutive-failure limit: the model was told not to retry them."""
+        return self.reason in DENIAL_REASONS
+
+
+class Agent:
+    """Holds the conversation and runs turns against a model.
+
+    Dependencies are passed in, so tests can use a fake model and a fake permission prompt.
+    """
+
+    def __init__(
+        self,
+        llm: ChatModel,
+        registry: ToolRegistry,
+        permissions: PermissionManager,
+        cfg: OccConfig,
+        emit: Callable[[Event], None],
+        cwd: Path,
+        *,
+        system_prompt: str | None = None,
+        project_root: Path | None = None,
+        audit: AuditLog | None = None,
+    ) -> None:
+        """`system_prompt` overrides the default prompt. Only the T10 experiment uses it."""
+        self._llm = llm
+        self._registry = registry
+        self._permissions = permissions
+        self._cfg = cfg
+        self._emit = emit
+        self._audit = audit
+        self._ctx = ToolContext(cwd=cwd, config=cfg, project_root=project_root or cwd)
+        self._system_prompt = system_prompt or build_system_prompt(
+            cwd, date.today(), registry.names(), shell_kind=cfg.shell.kind
+        )
+        self._consecutive_failures = 0
+        self.history: list[dict[str, Any]] = [self._system_message()]
+        self.thinking: bool = cfg.agent.thinking
+
+    @property
+    def permissions(self) -> PermissionManager:
+        """The permission manager, for /permissions. Decisions stay in the loop."""
+        return self._permissions
+
+    def reset(self) -> None:
+        """/clear: the conversation goes back to the system message only."""
+        self.history = [self._system_message()]
+
+    def run_turn(self, user_text: str) -> TurnOutcome:
+        """Answer one user message, running tools as needed.
+
+        Never raises for model or tool trouble: those end the turn with a stop reason.
+        """
+        self.history.append({"role": "user", "content": user_text})
+        usage: Usage | None = None
+        last_text = ""
+        previous: tuple[tuple[str, str], ...] | None = None
+        repeats = 0
+        self._consecutive_failures = 0
+        try:
+            for step in range(1, self._cfg.agent.max_steps + 1):
+                self._emit(StepStarted(step))
+                turn = self._llm.stream_chat(
+                    self.history,
+                    self._registry.schemas(),
+                    thinking=self.thinking,
+                    on_text=lambda text: self._emit(TextDelta(text)),
+                    on_reasoning=lambda text: self._emit(ReasoningDelta(text)),
+                )
+                usage = turn.usage or usage
+                last_text = turn.content
+                if not turn.tool_calls:
+                    self.history.append({"role": "assistant", "content": turn.content})
+                    return self._finish(turn.content, "answered", usage)
+
+                self.history.append(_assistant_message(turn))
+                signature = tuple((c.name, c.raw_arguments) for c in turn.tool_calls)
+                repeats = repeats + 1 if signature == previous else 1
+                previous = signature
+
+                if self._run_calls(turn.tool_calls):
+                    limit = self._cfg.agent.max_consecutive_failures
+                    self._emit(
+                        Notice(
+                            f"Stopped after {limit} failed tool calls in a row. "
+                            "Try rephrasing, or give more specific instructions.",
+                            "warning",
+                        )
+                    )
+                    return self._finish(last_text, "too_many_failures", usage)
+
+                if repeats >= REPEAT_LIMIT:
+                    self._emit(Notice("stopped: the model repeated the same tool call", "warning"))
+                    return self._finish(last_text, "repeated_call", usage)
+
+            self._emit(Notice(f"stopped after {self._cfg.agent.max_steps} steps", "warning"))
+            return self._finish(last_text, "step_limit", usage)
+        except LLMError as exc:
+            self._close_pending(NOT_RUN_TEXT, NOT_RUN_TEXT)
+            self._emit(Notice(str(exc), "error"))
+            return self._finish("", "error", usage)
+        except KeyboardInterrupt:
+            self._close_pending(INTERRUPTED_TEXT, NOT_RUN_TEXT)
+            self._emit(Notice("interrupted by the user", "warning"))
+            return self._finish(last_text, "interrupted", usage)
+
+    def _finish(self, text: str, reason: StopReason, usage: Usage | None) -> TurnOutcome:
+        self._emit(TurnFinished(text, reason, usage))
+        return TurnOutcome(final_text=text, stop_reason=reason)
+
+    def _system_message(self) -> dict[str, Any]:
+        return {"role": "system", "content": self._system_prompt}
+
+    def _run_calls(self, calls: list[ToolCall]) -> bool:
+        """Run the calls in order, appending one tool message per call.
+
+        Returns True when the failure guard stopped the turn. Then the calls after the stopping
+        one get a NOT_RUN answer, so the history stays valid.
+        If the user interrupts, the interrupted call and the ones after it are still answered
+        (by `_close_pending`), so the history stays valid.
+        """
+        limit = self._cfg.agent.max_consecutive_failures
+        for position, call in enumerate(calls):
+            started = time.monotonic()
+            try:
+                done = self._execute(call)
+            except KeyboardInterrupt:
+                self._record(call, None, True, None, started)
+                self._emit(ToolCallFinished(call.id, call.name, INTERRUPTED_TEXT, True))
+                raise
+            result = done.result
+            self._record(call, done.reason, result.is_error, result.exit_code, started)
+            self._emit(ToolCallFinished(call.id, call.name, result.output, result.is_error))
+            self.history.append({"role": "tool", "tool_call_id": call.id, "content": result.output})
+
+            if done.denied:
+                continue  # the model was told not to retry a denial, so it does not count
+            if result.is_error:
+                self._consecutive_failures += 1
+            else:
+                self._consecutive_failures = 0
+            if self._consecutive_failures >= limit:
+                for rest in calls[position + 1 :]:
+                    self.history.append(
+                        {"role": "tool", "tool_call_id": rest.id, "content": NOT_RUN_TEXT}
+                    )
+                return True
+        return False
+
+    def _execute(self, call: ToolCall) -> _Executed:
+        """Validate, ask for permission, and run one call. Returns an error result, never raises
+        for tool problems (only KeyboardInterrupt propagates)."""
+        tool = self._registry.get(call.name)
+        if tool is None:
+            names = ", ".join(self._registry.names())
+            error = f'ERROR: unknown tool "{call.name}". Available tools: {names}'
+            return _Executed(ToolResult(error, True), None)
+        if call.parse_error is not None or call.arguments is None:
+            error = f"ERROR: arguments were not valid JSON: {call.parse_error}"
+            return _Executed(ToolResult(error, True), None)
+        try:
+            args = tool.Args.model_validate(call.arguments)
+        except ValidationError as exc:
+            return _Executed(
+                ToolResult(f"ERROR: invalid arguments: {_short_validation(exc)}", True), None
+            )
+
+        problem = tool.validate(args, self._ctx)
+        if problem is not None:
+            # Refused before the user is asked: a call that cannot succeed is not shown to them.
+            return _Executed(ToolResult(f"ERROR: {problem}", True), None)
+
+        self._emit(ToolCallStarted(call.id, call.name, tool.describe_call(args)))
+        decision = self._permissions.check(tool, args, self._ctx)
+        if not decision.allowed:
+            if decision.reason == "no_terminal":
+                self._emit(Notice(NO_TERMINAL_NOTICE, "warning"))
+            return _Executed(ToolResult(DENIED_TEXT, True), decision.reason)
+
+        try:
+            result = tool.run(args, self._ctx)
+        except KeyboardInterrupt:
+            raise
+        except Exception as exc:  # noqa: BLE001 - tool boundary: any failure becomes an ERROR result
+            log.exception("tool %s raised an unexpected exception", call.name)
+            result = ToolResult(f"ERROR: tool failed: {explain_import_error(exc) or exc}", True)
+        return _Executed(result, decision.reason)
+
+    def _record(
+        self,
+        call: ToolCall,
+        reason: str | None,
+        is_error: bool,
+        exit_code: int | None,
+        started: float,
+    ) -> None:
+        """Write this call to the audit log. A missing audit log is simply skipped."""
+        if self._audit is None:
+            return
+        self._audit.record(
+            cwd=self._ctx.cwd,
+            tool=call.name,
+            args=call.arguments,
+            decision=reason,
+            is_error=is_error,
+            exit_code=exit_code,
+            duration_ms=(time.monotonic() - started) * 1000,
+        )
+
+    def _close_pending(self, first_text: str, rest_text: str) -> None:
+        """Answer the tool calls of this turn that have no tool message yet.
+
+        The first unanswered call gets `first_text` (the one that was running when the turn
+        stopped) and the others get `rest_text`. This keeps the invariant that every tool call
+        gets exactly one answer, even after Ctrl+C or a server error.
+        """
+        pending = self._pending_call_ids()
+        for position, call_id in enumerate(pending):
+            text = first_text if position == 0 else rest_text
+            self.history.append({"role": "tool", "tool_call_id": call_id, "content": text})
+
+    def _pending_call_ids(self) -> list[str]:
+        """Ids of the current turn's tool calls that have no answer yet, in order."""
+        for index in range(len(self.history) - 1, -1, -1):
+            message = self.history[index]
+            if message["role"] == "user":
+                return []  # reached the start of this turn with nothing pending
+            if message["role"] == "assistant" and message.get("tool_calls"):
+                answered = {
+                    m["tool_call_id"] for m in self.history[index + 1 :] if m["role"] == "tool"
+                }
+                return [c["id"] for c in message["tool_calls"] if c["id"] not in answered]
+        return []
+
+
+def _assistant_message(turn: AssistantTurn) -> dict[str, Any]:
+    """The assistant message that carries tool calls, in OpenAI format. Keeps the reasoning:
+    the template puts it back into the prompt."""
+    return {
+        "role": "assistant",
+        "content": turn.content,
+        "reasoning_content": turn.reasoning,
+        "tool_calls": [
+            {
+                "id": call.id,
+                "type": "function",
+                "function": {"name": call.name, "arguments": call.raw_arguments},
+            }
+            for call in turn.tool_calls
+        ],
+    }
+
+
+def _short_validation(exc: ValidationError) -> str:
+    """'field: reason' for each problem, joined. Short enough for the model to read."""
+    parts = []
+    for error in exc.errors():
+        location = ".".join(str(part) for part in error["loc"]) or "(arguments)"
+        parts.append(f"{location}: {error['msg']}")
+    return "; ".join(parts)
+
+
+def check_history(history: list[dict[str, Any]]) -> None:
+    """Assert the history invariants from plan section 6.4. Raises AssertionError if broken.
+
+    1. history[0] is the only system message.
+    2. Each assistant message with tool_calls is followed by exactly one tool message per call,
+       in order, with matching tool_call_id.
+    3. (Append-only is checked by the tests, which keep a copy.)
+    4. Assistant messages with tool calls have reasoning_content; final answers do not.
+    5. Tool calls use the OpenAI shape with a JSON string for arguments.
+    """
+    assert history, "history is empty"
+    assert history[0]["role"] == "system", "history[0] must be the system message"
+    for index, message in enumerate(history[1:], start=1):
+        assert message["role"] != "system", f"extra system message at {index}"
+
+    index = 1
+    while index < len(history):
+        message = history[index]
+        if message["role"] == "assistant" and message.get("tool_calls"):
+            calls = message["tool_calls"]
+            assert "reasoning_content" in message, f"tool-call message {index} lost its reasoning"
+            for offset, call in enumerate(calls):
+                assert call["type"] == "function", f"call {call.get('id')} is not a function"
+                assert isinstance(call["function"]["arguments"], str), "arguments must be a string"
+                position = index + 1 + offset
+                assert position < len(history), f"tool call {call['id']} has no answer"
+                answer = history[position]
+                assert answer["role"] == "tool", f"message {position} should answer {call['id']}"
+                assert answer["tool_call_id"] == call["id"], f"answer order broken at {position}"
+            index += 1 + len(calls)
+            continue
+        if message["role"] == "assistant":
+            assert "reasoning_content" not in message, f"final answer {index} stores reasoning"
+        assert message["role"] != "tool", f"orphan tool message at {index}"
+        index += 1

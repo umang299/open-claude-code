@@ -1,0 +1,239 @@
+{
+  "name": "t1_summary",
+  "saved_at_utc": "2026-11-30T15:34:18+00:00",
+  "data": {
+    "b4_slots_before": {
+      "source": "/slots",
+      "slots": [
+        {
+          "id": 0,
+          "n_ctx": 16384,
+          "speculative": false,
+          "is_processing": false,
+          "id_task": 76,
+          "n_prompt_tokens": 355,
+          "n_prompt_tokens_processed": 0,
+          "n_prompt_tokens_cache": 0,
+          "params": {
+            "seed": 4294967295,
+            "temperature": 1.0,
+            "dynatemp_range": 0.0,
+            "dynatemp_exponent": 1.0,
+            "top_k": 40,
+            "top_p": 0.949999988079071,
+            "min_p": 0.0,
+            "top_n_sigma": -1.0,
+            "xtc_probability": 0.0,
+            "xtc_threshold": 0.10000000149011612,
+            "typical_p": 1.0,
+            "repeat_last_n": 64,
+            "repeat_penalty": 1.0,
+            "presence_penalty": 0.0,
+            "frequency_penalty": 0.0,
+            "dry_multiplier": 0.0,
+            "dry_base": 1.75,
+            "dry_allowed_length": 2,
+            "dry_penalty_last_n": 64,
+            "mirostat": 0,
+            "mirostat_tau": 5.0,
+            "mirostat_eta": 0.10000000149011612,
+            "adaptive_target": -1.0,
+            "adaptive_decay": 0.8999999761581421,
+            "max_tokens": 1024,
+            "n_predict": 1024,
+            "n_keep": 0,
+            "n_discard": 0,
+            "ignore_eos": false,
+            "stream": true,
+            "n_probs": 0,
+            "min_keep": 0,
+            "chat_format": "peg-native",
+            "reasoning_format": "deepseek",
+            "reasoning_in_content": false,
+            "generation_prompt": "<|im_start|>assistant\n<think>\n",
+            "samplers": [
+              "penalties",
+              "dry",
+              "top_n_sigma",
+              "top_k",
+              "typ_p",
+              "top_p",
+              "min_p",
+              "xtc",
+              "temperature"
+            ],
+            "speculative.types": "none",
+            "timings_per_token": false,
+            "post_sampling_probs": false,
+            "backend_sampling": false,
+            "lora": []
+          },
+          "next_token": [
+            {
+              "has_next_token": false,
+              "has_new_line": false,
+              "n_remain": -1,
+              "n_decoded": 0
+            }
+          ]
+        }
+      ],
+      "total_slots": 1,
+      "n_ctx_per_slot": 16384
+    },
+    "b4_vram_idle_mib": 3226,
+    "b1_TC1": {
+      "chunk_count": 87,
+      "reasoning_chunks": 79,
+      "finish_reason": "tool_calls",
+      "usage": {
+        "completion_tokens": 97,
+        "prompt_tokens": 228,
+        "total_tokens": 325,
+        "prompt_tokens_details": {
+          "cached_tokens": 220
+        }
+      },
+      "usage_in_last_chunk": true,
+      "calls": [
+        {
+          "index": 0,
+          "fragments": 5,
+          "argument_fragments": 5,
+          "fragments_with_id": 1,
+          "name": "get_weather",
+          "arguments_joined": "{\"city\":\"Paris\"}",
+          "arguments_parse_ok": true
+        }
+      ]
+    },
+    "b1_TC4": {
+      "chunk_count": 128,
+      "reasoning_chunks": 115,
+      "finish_reason": "tool_calls",
+      "usage": {
+        "completion_tokens": 149,
+        "prompt_tokens": 231,
+        "total_tokens": 380,
+        "prompt_tokens_details": {
+          "cached_tokens": 220
+        }
+      },
+      "usage_in_last_chunk": true,
+      "calls": [
+        {
+          "index": 0,
+          "fragments": 5,
+          "argument_fragments": 5,
+          "fragments_with_id": 1,
+          "name": "get_weather",
+          "arguments_joined": "{\"city\":\"Paris\"}",
+          "arguments_parse_ok": true
+        },
+        {
+          "index": 1,
+          "fragments": 5,
+          "argument_fragments": 5,
+          "fragments_with_id": 1,
+          "name": "get_weather",
+          "arguments_joined": "{\"city\":\"Tokyo\"}",
+          "arguments_parse_ok": true
+        }
+      ]
+    },
+    "b3_checks": {
+      "a_reasoning_in_think_tags": true,
+      "b_call_as_function_tag": true,
+      "c_result_in_tool_response": true
+    },
+    "b4_slots_after": {
+      "source": "/slots",
+      "slots": [
+        {
+          "id": 0,
+          "n_ctx": 16384,
+          "speculative": false,
+          "is_processing": false,
+          "id_task": 302,
+          "n_prompt_tokens": 379,
+          "n_prompt_tokens_processed": 0,
+          "n_prompt_tokens_cache": 0,
+          "params": {
+            "seed": 4294967295,
+            "temperature": 1.0,
+            "dynatemp_range": 0.0,
+            "dynatemp_exponent": 1.0,
+            "top_k": 40,
+            "top_p": 0.949999988079071,
+            "min_p": 0.0,
+            "top_n_sigma": -1.0,
+            "xtc_probability": 0.0,
+            "xtc_threshold": 0.10000000149011612,
+            "typical_p": 1.0,
+            "repeat_last_n": 64,
+            "repeat_penalty": 1.0,
+            "presence_penalty": 0.0,
+            "frequency_penalty": 0.0,
+            "dry_multiplier": 0.0,
+            "dry_base": 1.75,
+            "dry_allowed_length": 2,
+            "dry_penalty_last_n": 64,
+            "mirostat": 0,
+            "mirostat_tau": 5.0,
+            "mirostat_eta": 0.10000000149011612,
+            "adaptive_target": -1.0,
+            "adaptive_decay": 0.8999999761581421,
+            "max_tokens": 1024,
+            "n_predict": 1024,
+            "n_keep": 0,
+            "n_discard": 0,
+            "ignore_eos": false,
+            "stream": true,
+            "n_probs": 0,
+            "min_keep": 0,
+            "chat_format": "peg-native",
+            "reasoning_format": "deepseek",
+            "reasoning_in_content": false,
+            "generation_prompt": "<|im_start|>assistant\n<think>\n",
+            "samplers": [
+              "penalties",
+              "dry",
+              "top_n_sigma",
+              "top_k",
+              "typ_p",
+              "top_p",
+              "min_p",
+              "xtc",
+              "temperature"
+            ],
+            "speculative.types": "none",
+            "timings_per_token": false,
+            "post_sampling_probs": false,
+            "backend_sampling": false,
+            "lora": []
+          },
+          "next_token": [
+            {
+              "has_next_token": false,
+              "has_new_line": false,
+              "n_remain": -1,
+              "n_decoded": 0
+            }
+          ]
+        }
+      ],
+      "total_slots": 1,
+      "n_ctx_per_slot": 16384
+    },
+    "b4_vram_after_requests_mib": 3226,
+    "b4_long_prompt": {
+      "vram_peak_mib": 3228,
+      "samples": 27,
+      "wall_s": 6.81,
+      "prompt_n": 3809,
+      "predicted_n": 300,
+      "prompt_per_second": 3409.877274855445,
+      "predicted_per_second": 55.160800189502254
+    }
+  }
+}
