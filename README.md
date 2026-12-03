@@ -31,32 +31,35 @@ Every package has its own README: [occ](occ/README.md) · [llm](occ/llm/README.m
 
 ## 1. One-time setup
 
-Do this once on a new machine. The steps come from `docs/phase0-findings.md`.
+Do this once on a new machine.
 
-1. **Visual C++ Redistributable.** llama.cpp needs the Microsoft C++ runtime. Install the
-   "Visual C++ 2015–2022 x64" redistributable from `https://aka.ms/vc14/vc_redist.x64.exe`.
-2. **llama.cpp.** Download the build `llama-b12774-bin-win-cuda-12.4-x64.zip` and the CUDA runtime
-   `cudart-llama-bin-win-cuda-12.4-x64.zip`. Extract **both** into `.local\llama.cpp\` (same
-   folder). The CUDA 12.4 build is the one that matches a driver with CUDA 13.3 or lower.
-3. **Python environment.** Create the virtual environment in `.venv` (Python 3.12), then install
+1. **The model server runs only inside WSL2 (Ubuntu)**, never as a Windows program: Windows Smart
+   App Control blocks the unsigned Windows build of llama.cpp
+   ([the issue](content/issues/2026-12-02-smart-app-control-blocks-llama-server.md)). Set it up
+   with the steps in [docs/MODEL-SERVING.md §2](docs/MODEL-SERVING.md#setting-up-the-server-in-wsl2):
+   WSL2 + Ubuntu-24.04, the CUDA toolkit for WSL, llama.cpp build b12774 built with CUDA in
+   `~/llama.cpp`, and the model in `~/models`.
+2. **Python environment.** Create the virtual environment in `.venv` (Python 3.12), then install
    occ in editable mode with its test tools:
    ```powershell
    .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
    ```
-4. **Model.** From the repo root, run:
+3. **Model.** From the repo root, run:
    ```powershell
    .\.venv\Scripts\python.exe scripts\download_model.py
    ```
    This downloads `MiniCPM5-2B-Q8_0.gguf` (2.7 GB) into `.local\models\` and checks its SHA-256.
-5. **Git for Windows** (recommended). occ runs commands in Git Bash. Without it, occ says so and
+   Then copy it into WSL, where the server reads it:
+   `wsl -d Ubuntu-24.04 -- sh -c 'mkdir -p ~/models && cp /mnt/d/open-claude-code/.local/models/MiniCPM5-2B-Q8_0.gguf ~/models/'`
+4. **Git for Windows** (recommended). occ runs commands in Git Bash. Without it, occ says so and
    uses PowerShell instead.
-6. **An API key for the model server.** Without it, any program on your computer, including a
+5. **An API key for the model server.** Without it, any program on your computer, including a
    command the model runs, can use the server. Create the key once:
    ```powershell
    [Environment]::SetEnvironmentVariable('OCC_API_KEY', [guid]::NewGuid().ToString('N'), 'User')
    ```
    Then **open a new terminal** (and restart the server) so both pick it up. `start_server.ps1`
-   passes it to the server and `occ` sends it. occ removes it from the environment of the commands
+   passes it into WSL as an environment variable (never on a command line) and `occ` sends it. occ removes it from the environment of the commands
    the model runs. With the key set, only `/health` answers without it.
 
 ## 2. Start the model server
@@ -68,6 +71,8 @@ Keep this running in its own terminal:
 ```
 
 The script:
+- starts llama-server **inside WSL** (`Ubuntu-24.04`, `-Distro` changes it); occ on Windows reaches
+  it at `127.0.0.1:8080` because WSL forwards the port;
 - binds to `127.0.0.1` only and turns the built-in web UI off (`-WebUi` turns it back on);
 - passes `--api-key` if the environment variable `OCC_API_KEY` is set (the key is never printed);
 - uses one server slot (`-Parallel` changes this);

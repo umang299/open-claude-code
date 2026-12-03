@@ -61,7 +61,7 @@ and the evidence for every decision in `docs/phase*-*.md`.
  └──────────────────────────────────────────────────────────┬───────────────────────┘
                                                             │ 127.0.0.1:8080, API key
                                   ┌─────────────────────────▼──────────────────────┐
-                                  │ llama-server (llama.cpp b12774, CUDA 12.4)      │
+                                  │ llama-server in WSL2 (llama.cpp b12774, CUDA)   │
                                   │ MiniCPM5-2B-Q8_0.gguf, 16K context, --jinja     │
                                   │ started by scripts/start_server.ps1             │
                                   └─────────────────────────────────────────────────┘
@@ -201,7 +201,7 @@ The project root is **the folder occ was started in** (`Path.cwd()`); file tools
 | Language | Python 3.12 | Owner's preference; `.venv` already present |
 | Model | MiniCPM5-2B instead of the originally planned Gemma-4-E2B | Model card: BFCL v4 66.6 vs 36.6, SWE-bench Verified 46.4 vs 2.0, half the parameters |
 | Precision | Q8_0 GGUF, all 43 layers on the GPU | F16 is 5.04 GB and cannot fit 4 GB. [phase0-findings §7](phase0-findings.md); 🎬 [VRAM](animations/vram.html) |
-| Runtime | llama.cpp `llama-server` (native Windows, CUDA) | SGLang/vLLM are Linux-only; WSL adds no VRAM |
+| Runtime | llama.cpp `llama-server`, Linux CUDA build **inside WSL2** (since 2026-12-02) | Windows Smart App Control blocks the unsigned Windows build ([issue](../content/issues/2026-12-02-smart-app-control-blocks-llama-server.md)); Linux programs in WSL are not checked |
 | Server settings | 16K context, f16 KV cache (row B2): 62 tok/s, ~3,700 tok/s prefill | [phase0-findings §7](phase0-findings.md) |
 | Tool-call format | Read `tool_calls` from the server; XML parser only as a fallback | Phase 0: 40/40 calls parsed by the server |
 | Thinking | **On** by default | Phase 2 eval: 98.8% vs 82.5% pass rate ([phase2-report §5](phase2-report.md)) |

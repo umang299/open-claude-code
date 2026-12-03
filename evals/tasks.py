@@ -31,7 +31,9 @@ NOT_FOUND_WORD: str = "not found"
 
 @dataclass(frozen=True)
 class RunRecord:
-    """What a check may look at besides the answer: the run's audit lines and environment."""
+    """
+    What a check may look at besides the answer: the run's audit lines and environment.
+    """
 
     calls: list[dict[str, Any]] = field(default_factory=list)
     env: dict[str, str] = field(default_factory=dict)
