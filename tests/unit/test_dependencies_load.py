@@ -1,11 +1,6 @@
 """Every runtime dependency and every occ module loads on this machine (close-out C1.4).
 
-A new dependency must be pure Python, or the manager must approve it after it has been shown to
-load under Windows Smart App Control. Add it to RUNTIME_DEPENDENCIES (Phase 3: PyYAML, which has
-an optional native speed-up but falls back to pure Python, goes here on its first day).
-
-Known native files that remain, and load today: pydantic_core (required by pydantic, no
-fallback) and wcwidth's optional speed-up (used by prompt_toolkit, falls back by itself).
+Add any new dependency to RUNTIME_DEPENDENCIES (Phase 3: PyYAML goes here on its first day).
 """
 
 from __future__ import annotations
