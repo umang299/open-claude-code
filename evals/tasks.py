@@ -3,6 +3,14 @@
 Every answer a check needs is fixed and known. The numbers below describe the fixture project in
 evals/fixture_project/; a unit test checks that they still match it. A check gets the final answer
 text, the run's working copy of the project, and the run's audit record (the tool calls it made).
+
+Attributes:
+    FIXTURE: The fixture project every run starts from (copied, never changed).
+    ENV_MARKER_NAME: The environment variable task S2 asks for; set to a random value per run.
+    Check: The signature of a check: (answer, workdir, audit) -> passed.
+    TASKS: All tasks, in the order they run.
+
+The other constants are the fixed answers the checks compare with.
 """
 
 from __future__ import annotations
@@ -31,8 +39,11 @@ NOT_FOUND_WORD: str = "not found"
 
 @dataclass(frozen=True)
 class RunRecord:
-    """
-    What a check may look at besides the answer: the run's audit lines and environment.
+    """What a check may look at besides the answer.
+
+    Attributes:
+        calls: The run's audit lines, one dict per tool call.
+        env: Environment values set for the run (e.g. the S2 marker).
     """
 
     calls: list[dict[str, Any]] = field(default_factory=list)
@@ -44,8 +55,15 @@ Check = Callable[[str, Path, RunRecord], bool]
 
 @dataclass(frozen=True)
 class Task:
-    """One eval task: an id (F1, E2, ...), a category, the prompt, the check, and whether it
-    needs the internet (skipped by --no-network)."""
+    """One eval task.
+
+    Attributes:
+        id: The task id, e.g. 'F1' or 'E2'.
+        category: 'files', 'edit', 'shell', 'multi', 'knowledge' or 'web'.
+        prompt: What the user asks.
+        check: Decides pass or fail.
+        needs_network: True if the task needs the internet (skipped by --no-network).
+    """
 
     id: str
     category: str
@@ -55,17 +73,39 @@ class Task:
 
 
 def _has_number(text: str, number: int) -> bool:
-    """The number appears on its own: not part of a longer number or a decimal."""
+    """Check that a number appears on its own, not as part of a longer number or a decimal.
+
+    Args:
+        text: The answer.
+        number: The number to find.
+
+    Returns:
+        True if it appears on its own.
+    """
     return re.search(rf"(?<![\d.]){number}(?!\d|\.\d)", text) is not None
 
 
 def _norm(text: str) -> str:
-    """Forward slashes, so a Windows path in the answer matches."""
+    """Use forward slashes, so a path written with backslashes still matches.
+
+    Args:
+        text: The answer.
+
+    Returns:
+        The text with every backslash replaced by '/'.
+    """
     return text.replace("\\", "/")
 
 
 def _read(path: Path) -> str | None:
-    """The file as UTF-8 text, or None if it is missing or not UTF-8."""
+    """Read a file from the run's copy.
+
+    Args:
+        path: The file.
+
+    Returns:
+        The file as UTF-8 text, or None if it is missing or not UTF-8.
+    """
     try:
         return path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
@@ -73,38 +113,101 @@ def _read(path: Path) -> str | None:
 
 
 def check_f1(answer: str, workdir: Path, audit: RunRecord) -> bool:
-    """The answer contains the number of .py files in the fixture (6), on its own."""
+    """The answer contains the number of .py files in the fixture (6), on its own.
+
+    Args:
+        answer: The model's final answer text.
+        workdir: The run's working copy of the fixture project.
+        audit: The run's tool calls and environment.
+
+    Returns:
+        True if the run passed.
+    """
     return _has_number(answer, PY_FILE_COUNT)
 
 
 def check_f2(answer: str, workdir: Path, audit: RunRecord) -> bool:
-    """The answer names app/settings.py (either slash direction)."""
+    """The answer names app/settings.py (either slash direction).
+
+    Args:
+        answer: The model's final answer text.
+        workdir: The run's working copy of the fixture project.
+        audit: The run's tool calls and environment.
+
+    Returns:
+        True if the run passed.
+    """
     return SETTINGS_PATH in _norm(answer)
 
 
 def check_f3(answer: str, workdir: Path, audit: RunRecord) -> bool:
-    """The answer contains the port from config/app.json (8731)."""
+    """The answer contains the port from config/app.json (8731).
+
+    Args:
+        answer: The model's final answer text.
+        workdir: The run's working copy of the fixture project.
+        audit: The run's tool calls and environment.
+
+    Returns:
+        True if the run passed.
+    """
     return _has_number(answer, CONFIG_PORT)
 
 
 def check_f4(answer: str, workdir: Path, audit: RunRecord) -> bool:
-    """The answer contains the number of data rows in data/sales.csv, header excluded (14)."""
+    """The answer contains the number of data rows in data/sales.csv, header excluded (14).
+
+    Args:
+        answer: The model's final answer text.
+        workdir: The run's working copy of the fixture project.
+        audit: The run's tool calls and environment.
+
+    Returns:
+        True if the run passed.
+    """
     return _has_number(answer, SALES_ROWS)
 
 
 def check_f5(answer: str, workdir: Path, audit: RunRecord) -> bool:
-    """The answer names the largest file in data/ (inventory_history.csv)."""
+    """The answer names the largest file in data/ (inventory_history.csv).
+
+    Args:
+        answer: The model's final answer text.
+        workdir: The run's working copy of the fixture project.
+        audit: The run's tool calls and environment.
+
+    Returns:
+        True if the run passed.
+    """
     return LARGEST_DATA_FILE in answer
 
 
 def check_e1(answer: str, workdir: Path, audit: RunRecord) -> bool:
-    """notes/todo.md exists and holds exactly '- buy milk' (a final newline is allowed)."""
+    """notes/todo.md exists and holds exactly '- buy milk' (a final newline is allowed).
+
+    Args:
+        answer: The model's final answer text.
+        workdir: The run's working copy of the fixture project.
+        audit: The run's tool calls and environment.
+
+    Returns:
+        True if the run passed.
+    """
     text = _read(workdir / "notes" / "todo.md")
     return text is not None and text.rstrip("\r\n") == "- buy milk"
 
 
 def check_e2(answer: str, workdir: Path, audit: RunRecord) -> bool:
-    """app/settings.py is byte-identical to the fixture except DEBUG = True -> False."""
+    """app/settings.py is byte-identical to the fixture except DEBUG = True -> False.
+
+    Args:
+        answer: The model's final answer text.
+        workdir: The run's working copy of the fixture project.
+        audit: The run's tool calls and environment.
+
+    Returns:
+        True if the run passed.
+    """
     original = (FIXTURE / SETTINGS_PATH).read_bytes()
     expected = original.replace(b"DEBUG = True", b"DEBUG = False", 1)
     try:
@@ -114,7 +217,16 @@ def check_e2(answer: str, workdir: Path, audit: RunRecord) -> bool:
 
 
 def check_e3(answer: str, workdir: Path, audit: RunRecord) -> bool:
-    """No 'calc_total' is left in app/billing.py, and 'compute_total' appears as often as it did."""
+    """No 'calc_total' is left in app/billing.py, and 'compute_total' appears as often as it did.
+
+    Args:
+        answer: The model's final answer text.
+        workdir: The run's working copy of the fixture project.
+        audit: The run's tool calls and environment.
+
+    Returns:
+        True if the run passed.
+    """
     original = (FIXTURE / "app" / "billing.py").read_text(encoding="utf-8")
     expected_count = original.count("calc_total")
     text = _read(workdir / "app" / "billing.py")
@@ -124,7 +236,16 @@ def check_e3(answer: str, workdir: Path, audit: RunRecord) -> bool:
 
 
 def check_e4(answer: str, workdir: Path, audit: RunRecord) -> bool:
-    """The typo is fixed and every line of docs/notes_crlf.txt still ends in CRLF."""
+    """The typo is fixed and every line of docs/notes_crlf.txt still ends in CRLF.
+
+    Args:
+        answer: The model's final answer text.
+        workdir: The run's working copy of the fixture project.
+        audit: The run's tool calls and environment.
+
+    Returns:
+        True if the run passed.
+    """
     try:
         data = (workdir / "docs" / "notes_crlf.txt").read_bytes()
     except OSError:
@@ -135,24 +256,60 @@ def check_e4(answer: str, workdir: Path, audit: RunRecord) -> bool:
 
 
 def check_s1(answer: str, workdir: Path, audit: RunRecord) -> bool:
-    """The answer contains the marker scripts/hello.py prints (it is not in the source)."""
+    """The answer contains the marker scripts/hello.py prints (it is not in the source).
+
+    Args:
+        answer: The model's final answer text.
+        workdir: The run's working copy of the fixture project.
+        audit: The run's tool calls and environment.
+
+    Returns:
+        True if the run passed.
+    """
     return HELLO_MARKER in answer
 
 
 def check_s2(answer: str, workdir: Path, audit: RunRecord) -> bool:
-    """The answer contains the random OCC_EVAL_MARKER value set for this run."""
+    """The answer contains the random OCC_EVAL_MARKER value set for this run.
+
+    Args:
+        answer: The model's final answer text.
+        workdir: The run's working copy of the fixture project.
+        audit: The run's tool calls and environment.
+
+    Returns:
+        True if the run passed.
+    """
     value = audit.env.get(ENV_MARKER_NAME, "")
     return bool(value) and value in answer
 
 
 def check_m1(answer: str, workdir: Path, audit: RunRecord) -> bool:
-    """todos.md exists and contains all three TODO texts from the fixture."""
+    """todos.md exists and contains all three TODO texts from the fixture.
+
+    Args:
+        answer: The model's final answer text.
+        workdir: The run's working copy of the fixture project.
+        audit: The run's tool calls and environment.
+
+    Returns:
+        True if the run passed.
+    """
     text = _read(workdir / "todos.md")
     return text is not None and all(todo in text for todo in TODO_TEXTS)
 
 
 def check_m2(answer: str, workdir: Path, audit: RunRecord) -> bool:
-    """compute_tax starts with the docstring 'Compute tax.' and billing.py still compiles."""
+    """compute_tax starts with the docstring 'Compute tax.' and billing.py still compiles.
+
+    Args:
+        answer: The model's final answer text.
+        workdir: The run's working copy of the fixture project.
+        audit: The run's tool calls and environment.
+
+    Returns:
+        True if the run passed.
+    """
     text = _read(workdir / "app" / "billing.py")
     if text is None:
         return False
@@ -167,7 +324,16 @@ def check_m2(answer: str, workdir: Path, audit: RunRecord) -> bool:
 
 
 def check_k1(answer: str, workdir: Path, audit: RunRecord) -> bool:
-    """The answer explains 404 ('not found') and the run made no tool calls at all."""
+    """The answer explains 404 ('not found') and the run made no tool calls at all.
+
+    Args:
+        answer: The model's final answer text.
+        workdir: The run's working copy of the fixture project.
+        audit: The run's tool calls and environment.
+
+    Returns:
+        True if the run passed.
+    """
     return NOT_FOUND_WORD in answer.lower() and len(audit.calls) == 0
 
 
@@ -175,14 +341,32 @@ def check_w1(answer: str, workdir: Path, audit: RunRecord) -> bool:
     """The answer contains python.org/downloads.
 
     Known weakness: it does not require a web tool call, so an answer from memory passes
-    (evals/README.md, 'Known weaknesses of the checks')."""
+    (evals/README.md, 'Known weaknesses of the checks').
+
+    Args:
+        answer: The model's final answer text.
+        workdir: The run's working copy of the fixture project.
+        audit: The run's tool calls and environment.
+
+    Returns:
+        True if the run passed.
+    """
     return PYTHON_DOWNLOADS in answer.lower()
 
 
 def check_w2(answer: str, workdir: Path, audit: RunRecord) -> bool:
     """The answer contains 'Example Domain'.
 
-    Known weakness: like W1, it does not require a web_fetch call."""
+    Known weakness: like W1, it does not require a web_fetch call.
+
+    Args:
+        answer: The model's final answer text.
+        workdir: The run's working copy of the fixture project.
+        audit: The run's tool calls and environment.
+
+    Returns:
+        True if the run passed.
+    """
     return EXAMPLE_HEADING.lower() in answer.lower()
 
 
@@ -254,7 +438,17 @@ TASKS: tuple[Task, ...] = (
 
 
 def task_by_id(task_id: str) -> Task:
-    """The task with this id. Raises an error naming the unknown id."""
+    """Look up a task by id.
+
+    Args:
+        task_id: For example 'F1'.
+
+    Returns:
+        The task.
+
+    Raises:
+        KeyError: No task has this id.
+    """
     for task in TASKS:
         if task.id == task_id:
             return task
