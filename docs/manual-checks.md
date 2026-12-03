@@ -2,7 +2,7 @@
 
 **Written for:** whoever signs off a phase, and the developers who add keyboard features.
 **When to run:** before the sign-off of every phase, at a real keyboard, in a real terminal (not piped input).
-**Setup:** start the model server (`.\scripts\start_server.ps1`) in its own window, then, in another terminal, activate the venv (`.\.venv\Scripts\Activate.ps1`) and run `python -m occ`. Use `python -m occ`, not `occ.exe`: Smart App Control may block the launcher.
+**Setup:** start the model server (`scripts/start_server.sh`) in its own terminal, then, in another terminal, activate the venv (`source .venv/bin/activate`) and run `occ`.
 
 Each check lists the steps and the expected result. Record PASS or FAIL for each. A FAIL blocks sign-off until it is fixed or the report says why it is accepted.
 
@@ -26,21 +26,34 @@ Each check lists the steps and the expected result. Record PASS or FAIL for each
 ## 3. Arrow-up history survives a restart
 
 1. Type `what is 2 plus 2` and press Enter. Wait for the answer.
-2. Type `/exit`, then run `python -m occ` again.
+2. Type `/exit`, then run `occ` again.
 3. Press the Up arrow once.
 
 **Expected:** the prompt shows `what is 2 plus 2`. The history is kept in `~/.occ/history.txt`.
 
 ## 4. Ctrl+C during a running command stops it quickly (Phase 1 demo D5)
 
-1. Ask: `Run sleep 60 with run_command and tell me when it is done.` (occ uses Git Bash by default.)
+1. Ask: `Run "sleep 60 & sleep 61; wait" with run_command and tell me when it is done.`
 2. At the permission prompt, answer `y`.
 3. Wait until the `▶ run_command` line appears, then count 2 seconds and press Ctrl+C.
 
 **Expected:** within about 3 seconds the message `interrupted by the user` appears and the prompt comes back. It must not wait for the 60 seconds to finish.
-4. Open a second PowerShell window and run `tasklist | findstr sleep`.
+4. In a second terminal, run `pgrep -a sleep`.
 
-**Expected:** no `sleep.exe` is listed. (With `shell.kind = "powershell"`, use `Start-Sleep 60` and check that the extra `powershell.exe` is gone.)
+**Expected:** neither `sleep 60` nor `sleep 61` is listed (the background child is killed too).
+
+## 4b. Closing the terminal kills a running command
+
+1. Ask occ to run `sleep 120`, answer `y`, and close the terminal window while it runs.
+2. In another terminal, run `pgrep -a "sleep 120"`.
+
+**Expected:** nothing is listed.
+
+## 4c. A password prompt fails instead of hanging
+
+1. Ask occ to run `sudo ls`. Check that the permission prompt shows the red risky-pattern warning and offers only `[y]` and `[n]`. Answer `y`.
+
+**Expected:** the command fails at once with a message such as `a terminal is required` or `a password is required`; occ does not wait for input.
 
 ## 5. Ctrl+C while the model is writing
 
