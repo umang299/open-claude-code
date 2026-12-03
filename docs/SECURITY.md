@@ -9,8 +9,8 @@ exists. 🎬 [How a tool call is allowed](animations/permissions.html)
 ## 1. Threat model in one paragraph
 
 occ runs a **2B-parameter model that is not trusted**. It can misunderstand, invent, or be steered by
-text it reads (a web page, a file, a tool output). It runs on the user's own Windows machine, with
-the user's rights. So occ treats every tool call as a *proposal*: anything that changes something,
+text it reads (a web page, a file, a tool output). It runs on the user's own Linux machine (or
+WSL2), with the user's rights. So occ treats every tool call as a *proposal*: anything that changes something,
 leaves the project, or reaches the network outside a plain search needs the user's approval, and
 every check **fails closed** (when it cannot decide, it asks or refuses). The user, at the permission
 prompt, is the final boundary. `--yolo` removes that boundary and is meant only for trusted, scripted
@@ -43,14 +43,14 @@ log, and turned into the model's message by the agent. A denial tells the model
 
 | Tool | Key | "Always" offered |
 |---|---|---|
-| `run_command` | `run_command:<first word, lowercased>` e.g. `run_command:ls` | session and project, for a **simple, non-risky** command only |
+| `run_command` | `run_command:<first word, as written>` e.g. `run_command:ls` | session and project, for a **simple, non-risky** command that is not a forbidden name only |
 | `write_file`, `edit_file` | `files:edit` (one approval covers both) | session only, and only **inside the project** and **outside** `.occ`, `.git`, `.venv` |
 | `read_file`, `glob`, `grep` | `files:read` | never (outside the project they ask every time) |
 | `web_fetch` | `web_fetch:<host>` | session and project |
 | `web_search` | n/a | no prompt |
 
 Only `run_command:` and `web_fetch:` keys can be **saved** (`.occ/permissions.json`), and never a key
-mentioning `.occ`. The file is written atomically (temp file + `os.replace`); a corrupt file is
+mentioning `.occ`. The file is written atomically (temp file + `os.replace`, mode 0600); a corrupt file is
 reported once and treated as empty. `/permissions` lists, `/permissions clear` forgets (after a y/n).
 
 ---
@@ -61,39 +61,57 @@ The shell is the most powerful tool, so it has the most rules:
 
 - **Always asks** (unless allowed by key, `--yolo`, or compound-all-allowed).
 - **Risky patterns** (`RISKY_PATTERNS` in `permissions.py`), checked against the **whole** command
-  (not the 200-character summary, `Tool.risk_text`): recursive or forced deletes in PowerShell, cmd
-  and bash (`rm -rf`, `Remove-Item -Recurse`, `rd /s`, `find … -delete`), `mkfs`, `dd if=`,
-  `git clean -f`, `git reset --hard`, `Format-Volume`, `Stop-/Restart-Computer`, `reg delete`,
-  `Set-ExecutionPolicy`, piping into `iex`/`Invoke-Expression`, and **any mention of `.occ/`**.
+  (not the 200-character summary, `Tool.risk_text`):
+  - deleting trees or wiping data: `rm -r`/`--recursive`/`--no-preserve-root`, `find … -delete`,
+    `mkfs`, `dd … of=`, `shred`, `truncate -s 0`, `> /dev/sdX`, `git clean -f`, `git reset --hard`,
+    `git push --force`;
+  - gaining privileges: `sudo`, `su`, `doas`, `pkexec` in command position;
+  - `chmod/chown/chgrp -R`, `chmod 777`, `a+w`, `o+w`;
+  - `shutdown`, `reboot`, `poweroff`, `halt`, `systemctl stop|disable|mask|…`, `kill -9 -1`,
+    `crontab -r`;
+  - a download piped into a shell or Python (`curl … | sh`, `wget … | sudo bash`);
+  - reading another process's environment (`/proc/<pid>/environ`) or mentioning `--api-key`;
+  - **any mention of `.occ/`** (the project's saved permissions, or `~/.occ` with the API key).
 - **Local and private addresses** (`LOCAL_ADDRESS_PATTERNS`): `localhost`, `127.x.x.x`, `0.0.0.0`,
   `::1`, `169.254.x.x`, `10.x`, `192.168.x`, `172.16–31.x`. Warning: "reaches a local or private
   network address". Added after the model tried `curl http://127.0.0.1:8080/health` when `web_fetch`
   refused it (Phase 2, demo D7).
-- **Compound commands** (`;`, `|`, `&`, `&&`, `||`, `<`, `>`, a backtick, a newline, `$(`, `@(`, or a
-  leading `$`, `(` or `&`) are never remembered as a whole. `occ/tools/cmdparse.py` lists their
-  command names:
-  - **PowerShell:** a fixed script calls `[System.Management.Automation.Language.Parser]::ParseInput`
-    on text passed **only through an environment variable**, so the command text can never become code.
-    → [Parser.ParseInput](https://learn.microsoft.com/en-us/dotnet/api/system.management.automation.language.parser.parseinput)
-  - **Bash:** [`bashlex`](https://github.com/idank/bashlex) parses it in Python.
-  - The result is `None` ("cannot analyse", so ask) for a parse error, a dynamic command name,
-    a redirection, substitutions, or a name that runs other code (`eval`, `iex`, `bash`, `sh`,
-    `powershell`, `pwsh`, `cmd`).
+- **Compound commands** (`;`, `|`, `&`, `&&`, `||`, `<`, `>`, a backtick, a newline, `$(`, or a
+  first word that is not a plain name or path) are never remembered as a whole.
+  `occ/tools/cmdparse.py` lists their command names with [`bashlex`](https://github.com/idank/bashlex),
+  which only parses. The result is `None` ("cannot analyse", so ask) for a parse error, a dynamic
+  command name, a redirection, a substitution, or a **forbidden name**.
+- **Forbidden names** (`FORBIDDEN_NAMES`) can never be allowed by name, alone or in a compound line,
+  because they run other commands: shells, `eval`, `exec`, `source`, `sudo`/`su`/`doas`/`pkexec`,
+  and wrappers such as `env`, `xargs`, `nohup`, `timeout`, `nice`, `setsid`, `watch`, `time`.
+  "Always allow `env`" would otherwise allow `env rm -rf ~`.
 - **The server's API key is removed** from the environment of every command (`_child_env`), so the
   model cannot simply read `$OCC_API_KEY`.
-- **No stdin** (`DEVNULL`), a timeout (default 120 s, max 600 s), and on timeout or Ctrl+C the whole
-  process tree is killed through a Windows job object. 🎬 [animation](animations/process-tree.html)
+- **Isolation of each command** (`occ/tools/proctree.py`): it runs in bash `--noprofile --norc` in its
+  own session, with stdin closed and **no controlling terminal**, so a `sudo` or `ssh` password prompt
+  fails at once instead of waiting for input the user cannot see.
+- **A timeout** (default 120 s, max 600 s) or **Ctrl+C** kills the whole tree: everything in the
+  command's process group or session plus every descendant found through `/proc` (so a child that
+  called `setsid` is caught), `SIGTERM` first, `SIGKILL` after 2 s. Closing the terminal (`SIGHUP`)
+  or `SIGTERM` to occ does the same. A program the command deliberately started in the background
+  and left running when it finished normally is not killed.
 
-Known gaps: the patterns are a list (a decimal IP or `127.1` is not caught); the key can still be
-read from the registry by a command the user approves. Both still need the user's approval.
+Known gaps:
+- the patterns are a list (a decimal IP or `127.1` is not caught);
+- a command runs **as the user**, so with the user's approval it can read anything the user can,
+  including `~/.occ/api_key` (the `.occ/` pattern makes that a warned, never-remembered prompt) or
+  occ's own `/proc/<pid>/environ` if the key came from `OCC_API_KEY` (also warned). Real isolation
+  would need a separate user or a sandbox such as bubblewrap (Phase 5);
+- a classic double-forked daemon that leaves the session *and* is orphaned before a timeout can
+  escape the kill.
 
 ---
 
 ## 4. Files
 
-- **Paths are resolved first** (`resolve()`, following `..` and links), then compared
-  case-insensitively (`os.path.normcase`) with the project root. A path that *looks* inside but
-  resolves outside is outside.
+- **Paths are resolved first** (`resolve()`, following `..` and symlinks), then compared
+  (case-sensitively, like the file system) with the project root. A path that *looks* inside but
+  resolves outside, for example through a symlink, is outside.
 - **Inside the project:** reads are free; writes ask (once per session if you choose `[s]`).
 - **Outside the project:** every call asks, with no "always".
 - **Protected folders** `.occ`, `.git`, `.venv`: writes always ask, with a warning, never remembered.
@@ -151,30 +169,27 @@ accepted and documented; making search ask would make the tool much less useful.
 ## 6. The model server
 
 - Bound to `127.0.0.1` only; web UI off; one slot.
-- **API key** (`OCC_API_KEY`): without it any local program, including a command the model runs,
-  could use the server. With it, only `/health` answers unauthenticated. Setup:
+- **API key**: without it any local program, including a command the model runs, could use the
+  server. With it, only `/health` answers unauthenticated. `scripts/start_server.sh --new-key`
+  writes it to `~/.occ/api_key` (0600); the server reads it with `--api-key-file` and occ with
+  `server.api_key_file`. `OCC_API_KEY` is used only when there is no key file (the same order on both sides). Setup:
   [MODEL-SERVING.md §6](MODEL-SERVING.md#6-the-api-key).
-- The key is never printed (masked as `***` by `start_server.ps1`), never logged by occ, and
-  removed from the shell commands' environment.
+- **The key is never on a command line**, because every local process can read command lines
+  (`ps -ef`): from the env var, `start_server.sh` hands it over through a pipe
+  (`--api-key-file /dev/fd/N`) and removes it from the server's environment. Verified 2026-12-03:
+  the key is in neither `ps` nor the server's `/proc/<pid>/environ`; `/v1/models` answers 401
+  without it and 200 with it.
+- The key is never printed or logged by occ, and removed from the shell commands' environment.
 
 ---
 
-## 7. Windows Smart App Control
+## 7. Private files
 
-[Smart App Control](https://support.microsoft.com/en-us/topic/what-is-smart-app-control-285ea03d-fa88-4d56-882e-6698afdb7003)
-is **on** on the development machine (decision 2026-11-30: keep it on). It blocks unsigned native
-files Windows does not trust yet: it has blocked `lxml`'s `.pyd` files and, at times, the pip-made
-launchers `occ.exe` and `pytest.exe`. Consequences for the code:
-
-- **No native-code dependencies** of our own. HTML parsing uses BeautifulSoup with Python's
-  `html.parser`; search uses our own client. `tests/unit/test_dependencies_load.py` imports every
-  dependency and fails if `lxml` is installed. Remaining native code: `pydantic_core` (loads today)
-  and an optional speed-up in `wcwidth` (falls back by itself).
-- **Run `python -m occ` and `python -m pytest`**, which go through the signed Python.
-- A blocked import is explained instead of a traceback (`occ/appcontrol.py`).
-- Blocks are logged by Windows in *Applications and Services Logs → Microsoft → Windows →
-  CodeIntegrity → Operational*, events 3077 and 3033.
-  → [Microsoft: Code Integrity event IDs](https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/operations/event-id-explanations)
+`~/.occ` and the project's `.occ` are created **0700**, and the files occ writes there
+(`permissions.json`, `logs/tools.jsonl`, `logs/occ.log`, `history.txt`) **0600**: they hold every
+command and path the model used, everything you typed, and possibly the API key. On a shared
+machine, other users cannot read them. (Dependencies stay pure Python where possible: this used to
+be a Windows Smart App Control requirement and is kept as a simplicity rule.)
 
 ---
 
@@ -184,7 +199,7 @@ Every tool call, including denied and refused ones, is one JSON line in `~/.occ/
 (`occ/audit.py`):
 
 ```json
-{"ts": "2026-12-01T10:12:03+05:30", "session_id": "9f2c…", "cwd": "D:\\proj", "tool": "edit_file",
+{"ts": "2026-12-01T10:12:03+05:30", "session_id": "9f2c…", "cwd": "/home/me/proj", "tool": "edit_file",
  "args": {"path": "app/settings.py", "old_string": {"chars": 12, "sha256": "4c1e…"},
           "new_string": {"chars": 13, "sha256": "a07b…"}, "replace_all": false},
  "decision": "once", "is_error": false, "exit_code": null, "duration_ms": 41.7}
@@ -202,10 +217,12 @@ Every tool call, including denied and refused ones, is one JSON line in `~/.occ/
 - [ ] New tool? Decide `needs_permission`, `permission_key`, `remember_scopes`, `warning`,
       `validate` and `risk_text` deliberately; the defaults are the safe ones (ask, no "always").
 - [ ] New risky pattern? Add it to `RISKY_PATTERNS` with a test that it triggers and that
-      `ls`/`Get-ChildItem` still does not.
+      an ordinary look-alike (`rm file`, `chmod +x`, `systemctl status`) still does not.
 - [ ] Anything that builds a shell script, a URL or a path from model text? Pass text through
       environment variables, files or argument lists, never by pasting it into code (the one
       deliberate exception is the `run_command` wrapper, which runs only after the permission check).
 - [ ] Anything new written to disk or a log? No file contents, page bodies or keys.
 - [ ] Changed the prompt or a tool description? Re-measure the token budget and re-run the evals.
-- [ ] New dependency? Pure Python, or the manager's approval after proving it loads under Smart App Control.
+- [ ] A new command that runs its arguments as another command? Add it to `FORBIDDEN_NAMES`.
+- [ ] New file under `~/.occ` or `.occ`? Create it 0600 (and its folder 0700).
+- [ ] New dependency? Prefer pure Python; add it to `tests/unit/test_dependencies_load.py`.
