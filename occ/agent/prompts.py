@@ -3,33 +3,28 @@
 The prompt is built once per session. It contains the working directory and the date only (not
 the time), so it never changes mid-session and the server's prompt cache keeps working. It is
 sent on every request, so it is kept short: at most 350 tokens (T3 budget, measured with
-/tokenize). The shell line depends on ShellConfig.kind, so bash and PowerShell share one prompt.
+scripts/token_budget.py).
+
+Attributes:
+    DIRECT_ANSWER_LINE: The rule that lets the model answer general questions without tools.
+    SHELL_LINE: The rule that names the shell `run_command` uses.
 """
 
 from __future__ import annotations
 
+import platform
 from datetime import date
 from pathlib import Path
-
-from occ.config import ShellKind
 
 DIRECT_ANSWER_LINE: str = (
     "- Answer general knowledge questions directly from what you know. Use tools only when the "
     "task needs this computer, its files, or running a program."
 )
-
-SHELL_ENVIRONMENT: dict[str, str] = {
-    "powershell": "Windows 11, PowerShell 5.1",
-    "bash": "Windows 11, Git Bash",
-}
-SHELL_LINE: dict[str, str] = {
-    "powershell": "- Use run_command to run PowerShell commands. Use PowerShell syntax, not bash.",
-    "bash": "- Use run_command to run bash commands (Git Bash). Use bash syntax, not PowerShell.",
-}
+SHELL_LINE: str = "- Use run_command to run bash commands."
 
 _HEADER: str = (
-    "You are occ, an assistant that works in a terminal on the user's Windows computer.\n"
-    "Environment: {environment}. Working directory at start: {cwd}. Today: {today}.\n"
+    "You are occ, an assistant that works in a terminal on the user's Linux computer.\n"
+    "Environment: {environment}, bash. Working directory at start: {cwd}. Today: {today}.\n"
 )
 
 _RULES: tuple[str, ...] = (
@@ -50,27 +45,49 @@ _RULES: tuple[str, ...] = (
 )
 
 
+def describe_os() -> str:
+    """Name the Linux distribution for the prompt.
+
+    Returns:
+        `PRETTY_NAME` (or `NAME`) from /etc/os-release, e.g. 'Ubuntu 24.04.3 LTS'; 'Linux' if the
+        file is missing.
+    """
+    try:
+        release = platform.freedesktop_os_release()
+    except OSError:
+        return "Linux"
+    return release.get("PRETTY_NAME") or release.get("NAME") or "Linux"
+
+
 def build_system_prompt(
     cwd: Path,
     today: date,
     tool_names: list[str],
     *,
-    shell_kind: ShellKind = "powershell",
+    environment: str | None = None,
     direct_answer_line: bool = True,
 ) -> str:
-    """Return the system prompt for one session.
+    """Build the system prompt for one session.
 
-    `direct_answer_line` exists for the T10 experiment that removes the 'answer general
-    knowledge directly' rule. The normal product always uses True. `tool_names` lists the tools
-    the model may call; the line is omitted when the list is empty.
+    Args:
+        cwd: The working directory at start.
+        today: The date (never the time, so the prompt cache keeps working).
+        tool_names: The tools the model may call; the "Tools available" line is omitted when the
+            list is empty.
+        environment: The OS name. Defaults to `describe_os()`; tests pass a fixed value.
+        direct_answer_line: Include the 'answer general knowledge directly' rule. Only the T10
+            experiment sets it to False.
+
+    Returns:
+        The prompt text.
     """
     header = _HEADER.format(
-        environment=SHELL_ENVIRONMENT[shell_kind], cwd=cwd, today=today.isoformat()
+        environment=environment or describe_os(), cwd=cwd, today=today.isoformat()
     )
     lines = [header.rstrip("\n"), "", "How to work:"]
     if direct_answer_line:
         lines.append(DIRECT_ANSWER_LINE)
-    lines.append(SHELL_LINE[shell_kind])
+    lines.append(SHELL_LINE)
     lines.extend(_RULES)
     if tool_names:
         lines.append(f"Tools available: {', '.join(tool_names)}.")
