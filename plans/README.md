@@ -13,6 +13,7 @@ Plans are not reformatted or rewritten after the fact; changes are added as date
 | [phase-2-intern-guide.md](phase-2-intern-guide.md) | 2 | File and web tools, the eval suite, the shell experiment and its rules, saved permissions, compound commands | ✅ [phase2-report.md](../docs/phase2-report.md) |
 | [phase-2-closeout.md](phase-2-closeout.md) | 2 | Smart App Control (no native dependencies), local-address guard, API key, small fixes, eval re-run | ✅ in [phase2-report.md §11](../docs/phase2-report.md); keyboard demos pending |
 | [phase-3-intern-guide.md](phase-3-intern-guide.md) | 3 | Skills: loader, project trust, `skill` tool, index, slash skills, built-in skills, skill evals | planned |
+| [linux-port.md](linux-port.md) | before 3 | Run occ and llama-server on Linux only (Windows dropped): bash backend, process-tree kill, API key file, Linux safety rules, scripts, tests | ✅ implemented 2026-12-03; Linux eval run pending |
 
 Phases 4 (long conversations and sessions) and 5 (hardening, a larger eval suite) are outlined in the
 high-level plan; their guides are written when the previous phase closes.
