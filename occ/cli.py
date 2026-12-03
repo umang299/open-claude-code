@@ -6,6 +6,12 @@ the agent, its permissions, the saved project rules and the audit log are wired 
 
 Exit codes: 0 answered, 130 interrupted, 1 anything else (including "server not running").
 Options and start-up order: occ/README.md ("cli.py").
+
+Attributes:
+    EXIT_OK: Exit code for an answered request.
+    EXIT_ERROR: Exit code for anything that failed or stopped early.
+    EXIT_INTERRUPTED: Exit code after Ctrl+C.
+    app: The Typer application (the `occ` command).
 """
 
 from __future__ import annotations
@@ -22,7 +28,6 @@ from rich.console import Console
 from occ import __version__
 from occ.agent.events import Event, Notice
 from occ.agent.loop import Agent, TurnOutcome
-from occ.appcontrol import explain_import_error
 from occ.audit import AuditLog, new_session_id
 from occ.config import (
     ConfigError,
@@ -33,8 +38,9 @@ from occ.config import (
 )
 from occ.llm.client import LLMClient, LLMError, ServerUnavailable
 from occ.permissions import Choice, PermissionManager, PermissionRequest, PermissionStore
+from occ.tools.proctree import install_exit_handlers
 from occ.tools.registry import ToolRegistry, default_tools
-from occ.tools.shell import fall_back_if_bash_missing
+from occ.tools.shell import shell_problem
 from occ.ui.render import Renderer, ask_permission
 from occ.ui.repl import Repl, make_prompt_session
 
@@ -53,7 +59,14 @@ app = typer.Typer(
 
 
 def _print_version(value: bool) -> None:
-    """Eager callback: print the version and exit before anything else runs."""
+    """Print the version and exit before anything else runs (eager `--version` callback).
+
+    Args:
+        value: True when `--version` was given.
+
+    Raises:
+        typer.Exit: After printing the version.
+    """
     if value:
         typer.echo(__version__)
         raise typer.Exit()
@@ -88,6 +101,8 @@ def main(
         typer.Option("--base-url", help="Model server address (overrides server.base_url)."),
     ] = None,
 ) -> None:
+    # Typer prints this docstring as `occ --help`, so it stays one line without an Args: section;
+    # each option documents itself with help=.
     """Start the REPL, or answer once with -p."""
     if ctx.invoked_subcommand is not None:
         return
@@ -98,11 +113,7 @@ def main(
     except typer.Exit:
         raise
     except Exception as exc:  # noqa: BLE001 - top-level boundary: log everything, then exit
-        log.exception("unexpected error")
-        advice = explain_import_error(exc)
-        if advice is not None:
-            Console(stderr=True).print(advice, style="red", markup=False, highlight=False)
-            raise typer.Exit(EXIT_ERROR) from None
+        log.exception("unexpected error: %s", exc)
         Console(stderr=True).print(
             f"[red]occ hit an unexpected error. Details are in {_log_file()}.[/red]"
         )
@@ -110,9 +121,24 @@ def main(
 
 
 def _start(*, prompt: str | None, yolo: bool, think: bool | None, base_url: str | None) -> None:
-    """Load config, check the server, then run the chosen mode and exit with its code."""
+    """Load the config, check bash and the server, then run the chosen mode.
+
+    Args:
+        prompt: The headless question, or None for the REPL.
+        yolo: Run tool calls without asking.
+        think: Override `agent.thinking`, or None to keep the config value.
+        base_url: Override `server.base_url`, or None.
+
+    Raises:
+        typer.Exit: Always, with the mode's exit code (or 1 if start-up fails).
+    """
     err = Console(stderr=True)
     cfg = _load_config(base_url=base_url, think=think, err=err)
+    problem = shell_problem(cfg.shell)
+    if problem is not None:
+        err.print(problem, style="red", markup=False, highlight=False)
+        raise typer.Exit(EXIT_ERROR)
+    install_exit_handlers()
     client = LLMClient(cfg.server, cfg.sampling)
     try:
         info = client.server_info()
@@ -125,10 +151,7 @@ def _start(*, prompt: str | None, yolo: bool, think: bool | None, base_url: str 
         client.close()
         raise typer.Exit(EXIT_ERROR) from None
 
-    notice = fall_back_if_bash_missing(cfg.shell)
-    if notice is not None:
-        err.print(notice, style="yellow", markup=False, highlight=False)
-    registry = ToolRegistry(default_tools(cfg.shell.kind))
+    registry = ToolRegistry(default_tools())
     try:
         if prompt is not None:
             code = _run_headless(prompt, client, registry, cfg, yolo, info.n_ctx)
@@ -148,7 +171,21 @@ def _run_headless(
     yolo: bool,
     n_ctx: int,
 ) -> int:
-    """One turn. The answer goes to stdout; activity and notices go to stderr."""
+    """Answer one question. The answer goes to stdout; activity and notices go to stderr.
+
+    Permission requests are asked on stderr if stdin is a terminal; otherwise they are denied.
+
+    Args:
+        prompt: The question.
+        client: The model client.
+        registry: The tools.
+        cfg: The configuration.
+        yolo: Run tool calls without asking.
+        n_ctx: The server's context size, for the usage line.
+
+    Returns:
+        The exit code (see `_exit_code_for`).
+    """
     out = Console()
     err = Console(stderr=True)
     ask = _console_asker(err) if sys.stdin.isatty() else None
@@ -166,7 +203,16 @@ def _run_repl(
     model_alias: str,
     n_ctx: int,
 ) -> None:
-    """The interactive prompt. Stays running until the user exits."""
+    """Run the interactive prompt until the user exits.
+
+    Args:
+        client: The model client.
+        registry: The tools.
+        cfg: The configuration.
+        yolo: Run tool calls without asking.
+        model_alias: The model name, for the banner.
+        n_ctx: The server's context size, for the banner and the usage line.
+    """
     console = Console()
     renderer = Renderer(out=console, err=console, n_ctx=n_ctx)
     ask = _console_asker(console)
@@ -196,10 +242,21 @@ def _build_agent(
     ask: Callable[[PermissionRequest], Choice] | None,
     emit: Callable[[Event], None],
 ) -> Agent:
-    """The one place where the agent is wired together. Shared by headless and the REPL.
+    """Wire the agent together. The one place this happens; shared by headless and the REPL.
 
     The project root is the folder occ was started in. Its saved permissions live in
     .occ/permissions.json there; the audit log is ~/.occ/logs/tools.jsonl, one session id per run.
+
+    Args:
+        client: The model client.
+        registry: The tools.
+        cfg: The configuration.
+        yolo: Run tool calls without asking.
+        ask: The permission prompt, or None when there is no terminal.
+        emit: Receives the agent's events (the renderer).
+
+    Returns:
+        The agent. A corrupt permissions file is reported through `emit` first.
     """
     cwd = Path.cwd().resolve()
     store = PermissionStore(cwd / ".occ" / "permissions.json")
@@ -223,17 +280,38 @@ _SESSION_ID: str = new_session_id()
 
 
 def _console_asker(console: Console) -> Callable[[PermissionRequest], Choice]:
-    """A permission prompt that shows on this console and reads the answer from its input."""
+    """Build a permission prompt on a console.
+
+    Args:
+        console: Where the prompt is shown and the answer is read.
+
+    Returns:
+        A function that asks about one request and returns the user's choice.
+    """
 
     def ask(request: PermissionRequest) -> Choice:
-        """Show the prompt for one request and return the user's choice."""
+        """Show the prompt for one request.
+
+        Args:
+            request: What to ask about.
+
+        Returns:
+            The user's choice.
+        """
         return ask_permission(console, request, console.input)
 
     return ask
 
 
 def _exit_code_for(outcome: TurnOutcome) -> int:
-    """0 for an answer, 130 for an interruption, 1 for anything that failed or stopped early."""
+    """Map a turn's outcome to the process exit code.
+
+    Args:
+        outcome: The finished turn.
+
+    Returns:
+        0 for an answer, 130 for an interruption, 1 for anything that failed or stopped early.
+    """
     if outcome.stop_reason == "answered":
         return EXIT_OK
     if outcome.stop_reason == "interrupted":
@@ -242,7 +320,19 @@ def _exit_code_for(outcome: TurnOutcome) -> int:
 
 
 def _load_config(*, base_url: str | None, think: bool | None, err: Console) -> OccConfig:
-    """Defaults, then ~/.occ/config.toml, then ./.occ/config.toml, then command-line options."""
+    """Load the config: defaults, ~/.occ/config.toml, ./.occ/config.toml, then the options.
+
+    Args:
+        base_url: `--base-url`, or None.
+        think: `--think`/`--no-think`, or None.
+        err: Where a config error is printed.
+
+    Returns:
+        The validated configuration.
+
+    Raises:
+        typer.Exit: Code 1 after printing a config error.
+    """
     overrides: dict[str, dict[str, object]] = {}
     if base_url:
         overrides["server"] = {"base_url": base_url}
@@ -260,19 +350,31 @@ def _load_config(*, base_url: str | None, think: bool | None, err: Console) -> O
 
 
 def _home_dir() -> Path:
+    """Find (and create) occ's folder in the home directory.
+
+    Returns:
+        ~/.occ, created private to the user (0700): it holds history, logs and possibly the API
+        key.
+    """
     path = Path.home() / ".occ"
-    path.mkdir(parents=True, exist_ok=True)
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
     return path
 
 
 def _log_file() -> Path:
+    """Locate the diagnostic log.
+
+    Returns:
+        ~/.occ/logs/occ.log.
+    """
     return _home_dir() / "logs" / "occ.log"
 
 
 def _setup_logging() -> None:
-    """Library code logs to ~/.occ/logs/occ.log, never to the terminal."""
+    """Library code logs to ~/.occ/logs/occ.log (0600), never to the terminal."""
     log_file = _log_file()
-    log_file.parent.mkdir(parents=True, exist_ok=True)
+    log_file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    log_file.touch(mode=0o600, exist_ok=True)
     handler = logging.FileHandler(log_file, encoding="utf-8")
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
     root = logging.getLogger()
@@ -281,7 +383,7 @@ def _setup_logging() -> None:
 
 
 def _configure_streams() -> None:
-    """Write UTF-8 even when the output is redirected to a file on Windows."""
+    """Write UTF-8 even when the locale is not UTF-8 (for example LANG=C in a container)."""
     for stream in (sys.stdout, sys.stderr):
         reconfigure = getattr(stream, "reconfigure", None)
         if reconfigure is not None:
