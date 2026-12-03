@@ -1,0 +1,4 @@
+# Line endings never depend on the machine that checks the repo out.
+* text=auto eol=lf
+# Eval E4 checks that an edit keeps this file's CRLF line endings: store and check out byte for byte.
+evals/fixture_project/docs/notes_crlf.txt -text
