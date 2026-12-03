@@ -1,42 +1,41 @@
-"""Command-name extraction for compound commands (Phase 2, T6).
+"""Command-name extraction for compound bash lines (Phase 2, T6).
 
-`command_names` lists the commands a shell line would run, so that a compound line such as
-`Get-ChildItem | Select-Object -First 3` can be allowed when every command in it is allowed.
+`command_names` lists the commands a bash line would run, so that a compound line such as
+`ls -la | grep x` can be allowed when every command in it is allowed.
 
-It only PARSES. Nothing is executed:
-  - PowerShell: the user's text is passed only in the environment variable OCC_PARSE_INPUT. The
-    script that runs is a fixed constant and never contains the user's text, so the text can
-    never become code. The script calls the PowerShell parser (Parser.ParseInput) and prints the
-    name of every command it finds.
-  - Bash: the `bashlex` package parses the text into a tree.
+It only PARSES: the `bashlex` package turns the text into a tree, and nothing is executed. When the
+answer is not certain, the result is None ("cannot analyse"): the caller then asks the user.
+Fail closed. The result is cached by command text.
 
-When the answer is not certain, the result is None ("cannot analyse"): the caller then asks the
-user. Fail closed. The result is cached by (shell, command text).
+Attributes:
+    DYNAMIC: Placeholder name for a command whose name is computed (`$CMD`, a backtick).
+    FORBIDDEN_NAMES: Commands that run other code or run their arguments as a command; a line
+        containing one is never allowed by name.
+    BASH_ALLOWED_KINDS: The bashlex node kinds a line may contain and still be analysed.
 """
 
 from __future__ import annotations
 
-import base64
-import logging
 import os
-import subprocess
-import sys
 from typing import Any
 
-from occ.config import ShellKind
-
-log = logging.getLogger(__name__)
-
-PARSE_TIMEOUT_S: float = 20.0
-POWERSHELL_EXE: str = "powershell.exe"
 DYNAMIC: str = "<dynamic>"
-REDIRECT: str = "<redirect>"
-PARSE_ERROR: str = "PARSE_ERROR"
-INPUT_ENV: str = "OCC_PARSE_INPUT"
-# Names that run other code: a name in this set means the line cannot be allowed by name.
+# Names that run other code, or run their arguments as another command. "Always allow sudo" would
+# allow `sudo rm -rf /`, so a line containing one of these is never allowed by name. Matched on
+# the base name, so /usr/bin/sudo counts too.
 FORBIDDEN_NAMES: frozenset[str] = frozenset(
-    {"iex", "invoke-expression", "eval", "bash", "sh", "powershell", "pwsh", "cmd"}
-)
+    {
+        # shells and code runners
+        "bash", "sh", "dash", "zsh", "ksh", "fish", "csh", "tcsh", "busybox",
+        "eval", "exec", "source", ".", "command", "builtin",
+        # privilege changes
+        "sudo", "su", "doas", "pkexec", "runuser", "setpriv",
+        # wrappers that run their arguments as a command
+        "env", "xargs", "nohup", "timeout", "nice", "ionice", "stdbuf", "setsid", "chroot",
+        "unshare", "nsenter", "flock", "watch", "time", "strace", "ltrace", "systemd-run",
+        "script", "parallel",
+    }
+)  # fmt: skip
 # Bash node kinds that bashlex may produce for plain commands, lists and simple control flow.
 # Anything else (substitutions, redirections, functions, heredocs) makes the line unanalysable.
 BASH_ALLOWED_KINDS: frozenset[str] = frozenset(
@@ -58,81 +57,69 @@ BASH_ALLOWED_KINDS: frozenset[str] = frozenset(
     }
 )
 
-# The fixed script. It is the only PowerShell code this module runs.
-_PS_SCRIPT: str = r"""
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-$t = $null
-$e = $null
-$ast = [System.Management.Automation.Language.Parser]::ParseInput(
-    $env:OCC_PARSE_INPUT, [ref]$t, [ref]$e)
-if ($e -and $e.Count -gt 0) { 'PARSE_ERROR'; exit 0 }
-$cmds = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true)
-foreach ($c in $cmds) {
-    $name = $c.GetCommandName()
-    if ($null -eq $name) { '<dynamic>' } else { $name }
-}
-$redirType = [System.Management.Automation.Language.RedirectionAst]
-$redirs = $ast.FindAll({ param($n) $n -is $redirType }, $true)
-foreach ($r in $redirs) { '<redirect>' }
-""".strip()
-
-_cache: dict[tuple[str, str], list[str] | None] = {}
+_cache: dict[str, list[str] | None] = {}
 
 
-def command_names(command: str, kind: ShellKind) -> list[str] | None:
-    """The command names in a shell line, in order, or None if they cannot be known safely.
+def is_forbidden(name: str) -> bool:
+    """Check whether a command runs other code, so it can never be allowed by name.
 
-    None means: ask the user, and do not remember the answer. It is returned when the line does
-    not parse, contains a dynamic name, a redirection or a forbidden name, or when the shell
-    parser is unavailable.
+    Args:
+        name: A command name or path, e.g. `sudo` or `/usr/bin/sudo`.
+
+    Returns:
+        True if its base name (or the name itself, for `.`) is in `FORBIDDEN_NAMES`.
+    """
+    return os.path.basename(name) in FORBIDDEN_NAMES or name in FORBIDDEN_NAMES
+
+
+def command_names(command: str) -> list[str] | None:
+    """List the command names a bash line would run, in order.
+
+    Nothing is executed. The result is cached per command text.
+
+    Args:
+        command: A bash command line.
+
+    Returns:
+        The names, or None if they cannot be known safely: the line does not parse, or contains
+        a dynamic name, a redirection, a substitution or a forbidden name. None means: ask the
+        user, and do not remember the answer.
     """
     if not command.strip():
         return None
-    key = (kind, command)
-    if key not in _cache:
-        _cache[key] = _powershell_names(command) if kind == "powershell" else _bash_names(command)
-    return _cache[key]
+    if command not in _cache:
+        _cache[command] = _bash_names(command)
+    return _cache[command]
 
 
 def _clean(names: list[str]) -> list[str] | None:
-    """Reject dynamic names, redirections and forbidden names. An empty list is not safe either."""
+    """Reject dynamic and forbidden names.
+
+    Args:
+        names: The names collected from the parse tree.
+
+    Returns:
+        The names unchanged, or None if any is dynamic or forbidden, or if there are none.
+    """
     if not names:
         return None
     for name in names:
-        if name in (DYNAMIC, REDIRECT) or name.lower() in FORBIDDEN_NAMES:
+        if name == DYNAMIC or is_forbidden(name):
             return None
     return names
 
 
-def _powershell_names(command: str) -> list[str] | None:
-    if sys.platform != "win32":
-        return None  # no PowerShell parser here: cannot analyse, so ask
-    encoded = base64.b64encode(_PS_SCRIPT.encode("utf-16-le")).decode("ascii")
-    env = {**os.environ, INPUT_ENV: command}
-    try:
-        result = subprocess.run(
-            [POWERSHELL_EXE, "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
-            capture_output=True,
-            timeout=PARSE_TIMEOUT_S,
-            env=env,
-            stdin=subprocess.DEVNULL,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
-        log.warning("cannot run the PowerShell parser: %s", exc)
-        return None
-    if result.returncode != 0:
-        return None
-    lines = [line.strip() for line in result.stdout.decode("utf-8", "replace").splitlines()]
-    lines = [line for line in lines if line]
-    if not lines or lines[0] == PARSE_ERROR:
-        return None
-    return _clean(lines)
-
-
 def _bash_names(command: str) -> list[str] | None:
+    """Parse a bash line with bashlex and collect its command names.
+
+    Args:
+        command: A bash command line.
+
+    Returns:
+        The cleaned names (see `_clean`), or None if the line cannot be analysed.
+    """
     try:
-        import bashlex  # imported here: only needed for bash, and parse errors must not crash
+        import bashlex  # imported here: parse errors of any kind must not crash
 
         trees = bashlex.parse(command)
     except Exception:  # noqa: BLE001 - any parse failure means "cannot analyse"
@@ -145,7 +132,15 @@ def _bash_names(command: str) -> list[str] | None:
 
 
 def _walk_bash(node: Any, names: list[str]) -> bool:
-    """Collect command names from a bashlex node. False if the node is not safe to analyse."""
+    """Collect command names from a bashlex node and its children.
+
+    Args:
+        node: A bashlex node.
+        names: Receives the command names, in order (`DYNAMIC` for a computed name).
+
+    Returns:
+        False if the node, or any child, is a kind outside `BASH_ALLOWED_KINDS`.
+    """
     kind = getattr(node, "kind", None)
     if kind not in BASH_ALLOWED_KINDS:
         return False
@@ -164,10 +159,14 @@ def _walk_bash(node: Any, names: list[str]) -> bool:
 
 
 def _first_word(command_node: Any) -> str | None | bool:
-    """The command name of a bashlex 'command' node: the first word after any assignments.
+    """Get the command name of a bashlex 'command' node: the first word after any assignments.
 
-    Returns None if there is no word (only assignments), or False if the first part is not a
-    plain word (for example a substitution), which makes the line unanalysable.
+    Args:
+        command_node: A bashlex node of kind 'command'.
+
+    Returns:
+        The name; None if there is no word (only assignments); or False if the first part is not
+        a plain word (for example a substitution), which makes the line unanalysable.
     """
     for part in command_node.parts:
         if part.kind == "assignment":
