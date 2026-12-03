@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -10,7 +11,7 @@ import pytest
 import respx
 
 from occ.config import SamplingConfig, ServerConfig
-from occ.llm.client import LLMClient, LLMError, ServerUnavailable
+from occ.llm.client import LLMClient, LLMError, ServerUnavailable, read_api_key
 
 BASE = "http://127.0.0.1:8080"
 CHAT_URL = f"{BASE}/v1/chat/completions"
@@ -207,7 +208,7 @@ def test_connection_refused_raises_server_unavailable_with_start_hint() -> None:
         with pytest.raises(ServerUnavailable) as info:
             run_stream(make_client())
 
-    assert "start_server.ps1" in str(info.value)
+    assert "scripts/start_server.sh" in str(info.value)
 
 
 def test_read_timeout_raises_llm_error_saying_timed_out() -> None:
@@ -251,6 +252,66 @@ def test_api_key_header_is_sent_only_when_the_env_var_is_set(
         )
         run_stream(make_client())
         assert "Authorization" not in route.calls[0].request.headers
+
+
+def test_the_api_key_is_read_from_the_key_file_when_the_env_var_is_unset(
+    tmp_path: Path,
+) -> None:
+    key_file = tmp_path / "api_key"
+    key_file.write_text("# occ key\n\n  file-key-456  \n", encoding="utf-8")
+    key_file.chmod(0o600)
+    cfg = ServerConfig(base_url=BASE, api_key_file=str(key_file))
+    assert read_api_key(cfg) == "file-key-456"
+
+
+def test_the_key_file_wins_over_the_env_var_like_the_server_script(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Regression (2026-12-03): occ preferred OCC_API_KEY while start_server.sh preferred the file,
+    so a stale OCC_API_KEY from Windows (WSLENV) gave HTTP 401 on every request."""
+    key_file = tmp_path / "api_key"
+    key_file.write_text("file-key\n", encoding="utf-8")
+    monkeypatch.setenv("OCC_API_KEY", "env-key")
+    assert read_api_key(ServerConfig(api_key_file=str(key_file))) == "file-key"
+    assert "differs" in caplog.text
+    assert "file-key" not in caplog.text and "env-key" not in caplog.text  # never log a key
+
+
+def test_the_env_var_is_used_when_there_is_no_key_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OCC_API_KEY", "env-key")
+    assert read_api_key(ServerConfig(api_key_file=str(tmp_path / "none"))) == "env-key"
+
+
+def test_a_missing_key_file_means_no_key(tmp_path: Path) -> None:
+    assert read_api_key(ServerConfig(api_key_file=str(tmp_path / "none"))) is None
+
+
+def test_a_rejected_key_gives_a_clear_error_not_a_crash() -> None:
+    """Regression (2026-12-03): /props answered 401 and occ crashed with KeyError."""
+    with respx.mock(base_url=BASE) as router:
+        router.get("/health").mock(return_value=httpx.Response(200, json={"status": "ok"}))
+        router.get("/props").mock(
+            return_value=httpx.Response(401, json={"error": {"message": "Invalid API Key"}})
+        )
+        with pytest.raises(LLMError) as info:
+            make_client().server_info()
+    assert "HTTP 401" in str(info.value) and "~/.occ/api_key" in str(info.value)
+
+
+def test_a_rejected_key_during_chat_gives_the_same_hint() -> None:
+    with respx.mock(base_url=BASE) as router:
+        router.post("/v1/chat/completions").mock(return_value=httpx.Response(401, json={}))
+        with pytest.raises(LLMError) as info:
+            run_stream(make_client())
+    assert "HTTP 401" in str(info.value)
+
+
+def test_the_default_key_file_is_in_the_home_folder(_isolated_home: Path) -> None:
+    (_isolated_home / ".occ").mkdir()
+    (_isolated_home / ".occ" / "api_key").write_text("home-key\n", encoding="utf-8")
+    assert read_api_key(ServerConfig()) == "home-key"
 
 
 def test_request_body_carries_config_and_omits_empty_tools() -> None:
