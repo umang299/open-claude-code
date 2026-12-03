@@ -7,7 +7,7 @@ Start here when you come back to the project. Pick the path that matches why you
 **"I haven't seen this project in months."** (about 45 minutes)
 1. [ARCHITECTURE.md](ARCHITECTURE.md): what occ is, the component map, one request end to end, the invariants, the decisions.
 2. 🎬 [animations/agent-loop.html](animations/agent-loop.html) and [animations/permissions.html](animations/permissions.html) (open in a browser).
-3. [DEVELOPMENT.md](DEVELOPMENT.md): commands, conventions, recipes, Windows gotchas.
+3. [DEVELOPMENT.md](DEVELOPMENT.md): commands, conventions, recipes, process and file gotchas.
 4. The README of the package you are about to change (table below).
 
 **"I need to change a tool or add one."**
@@ -34,9 +34,9 @@ the phase reports below → [plans/high-level-plan.md](../plans/high-level-plan.
 | Document | What it covers |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Big picture, request flow, invariants, layering, runtime files, decisions, glossary |
-| [DEVELOPMENT.md](DEVELOPMENT.md) | Commands, conventions, testing, recipes, debugging, Windows gotchas |
+| [DEVELOPMENT.md](DEVELOPMENT.md) | Commands, conventions, testing, recipes, debugging, process and file gotchas |
 | [MODEL-SERVING.md](MODEL-SERVING.md) | llama.cpp, the model, quantization, VRAM, server flags, the API, troubleshooting |
-| [SECURITY.md](SECURITY.md) | Threat model, the permission pipeline, shell/file/web rules, Smart App Control, audit log |
+| [SECURITY.md](SECURITY.md) | Threat model, the permission pipeline, shell/file/web rules, the API key, private files, audit log |
 | [manual-checks.md](manual-checks.md) | Keyboard checks to run by hand before every phase sign-off |
 | [animations/](animations/README.md) | 3D explainers: agent loop, prompt cache, permissions, process trees, VRAM |
 
