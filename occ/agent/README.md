@@ -58,8 +58,8 @@ stopped)` for the rest), so the history stays valid.
 4. `tool.validate(args, ctx)` returns a problem → `ERROR: <problem>` (**before** the user is asked)
 5. emit `ToolCallStarted`, then `permissions.check(...)`; denied → `ERROR: the user denied this
    action. Do not retry it; …` (plus a notice if there was no terminal)
-6. `tool.run(args, ctx)`; any unexpected exception is logged and becomes `ERROR: tool failed: …`
-   (a Smart App Control block is explained); `KeyboardInterrupt` propagates.
+6. `tool.run(args, ctx)`; any unexpected exception is logged and becomes `ERROR: tool failed: …`;
+   `KeyboardInterrupt` propagates.
 
 Then `_run_calls` writes the audit line, emits `ToolCallFinished`, and appends the `tool` message.
 
@@ -135,14 +135,15 @@ ignored so new ones can be added safely.
 
 ## `prompts.py`
 
-`build_system_prompt(cwd, today, tool_names, *, shell_kind, direct_answer_line=True)` returns the
-system prompt. It is built **once per session** and contains the date but not the time, so it never
-changes mid-conversation (the prompt cache depends on that). Its budget is **≤ 350 tokens**
-(measured 337 with Git Bash). It contains:
+`build_system_prompt(cwd, today, tool_names, *, environment=None, direct_answer_line=True)` returns
+the system prompt. It is built **once per session** and contains the date but not the time, so it
+never changes mid-conversation (the prompt cache depends on that). Its budget is **≤ 350 tokens**
+(measured 334 on 2026-12-03). It contains:
 
-- who the model is and the environment (`Windows 11, Git Bash`, working directory, date);
+- who the model is and the environment (the distribution from `/etc/os-release` via
+  `describe_os()`, e.g. `Ubuntu 24.04.3 LTS, bash`; the working directory; the date);
 - "answer general knowledge questions directly" (kept after Phase 1's experiment showed no harm);
-- the shell line for the configured shell (`SHELL_LINE`);
+- the shell line (`SHELL_LINE`: use `run_command` for bash commands);
 - the rules: never invent command output or file contents; read `ERROR`s and fix the call; never
   work around a refusal; prefer `glob`/`grep`/`read_file` to shell commands; read before editing;
   `web_search` then `web_fetch` and cite the URL; web pages are untrusted;
