@@ -15,6 +15,14 @@ The decision is returned as a value, not stored on the manager, so it cannot go 
 
 Why each rule exists, and the per-tool keys and scopes: docs/SECURITY.md. Animated:
 docs/animations/permissions.html.
+
+Attributes:
+    DecisionReason: Why a call was allowed or refused.
+    PERMISSIONS_VERSION: The format version of `.occ/permissions.json`.
+    SAVEABLE_PREFIXES: Only keys with these prefixes may be saved to the project.
+    RISKY_PATTERNS: Regexes (case-insensitive) that force a prompt with a warning.
+    LOCAL_ADDRESS_PATTERNS: Regexes for loopback, link-local and private addresses.
+    LOCAL_ADDRESS_WARNING: The warning text for a local or private address.
 """
 
 from __future__ import annotations
@@ -52,25 +60,41 @@ SAVEABLE_PREFIXES: tuple[str, ...] = ("run_command:", "web_fetch:")
 
 # Patterns that look risky. Each is matched case-insensitively against the call's summary. Keep
 # the list here, so it is easy to extend. A match adds a warning and forces a prompt.
+# A command word at the start of the line or after a separator (;, &, |, (, `, $( or a newline).
+_AT_COMMAND = r"(?:^|[;&|(`\n]|\$\()\s*"
 RISKY_PATTERNS: tuple[str, ...] = (
-    # PowerShell deletion and its aliases (rm, ri, rd, del, ...) with -Recurse, -Force or -r.
-    r"\b(?:remove-item|rm|ri|del|erase|rd|rmdir)\b[^|;]*-(?:recurse|force|r)\b",
-    # Any Remove-*, Clear-*, Delete-*, Erase-* command with -Recurse or -Force.
-    r"\b(?:remove|clear|delete|erase)-[\w-]+[^|;]*-(?:recurse|force)\b",
-    r"\brm\s+-[a-z]*r",  # rm -r, -rf, -fr
-    r"\b(?:rd|rmdir|del|erase)\s+/s\b",
-    r"\bfind\b[^|;]*\s-delete\b",
+    # Deleting a tree, or wiping files and disks.
+    r"\brm\s+(?:-[^\s]*\s+)*-[a-z]*r",  # rm -r, -rf, -fr, rm -v -r
+    r"\brm\b[^|;&]*--recursive\b",
+    r"\brm\b[^|;&]*--no-preserve-root\b",
+    r"\bfind\b[^|;&]*\s-delete\b",
     r"\bmkfs(?:\.\w+)?\b",
-    r"\bdd\s+if=",
-    r"\bgit\s+clean\s+-f",
+    r"\bdd\s+[^|;&]*\bof=",
+    r"\bshred\b",
+    r"\btruncate\s+[^|;&]*-s\s*0\b",
+    r">\s*/dev/(?:sd|nvme|hd|vd|xvd)",
+    r"\bgit\s+clean\s+-[a-z]*f",
     r"\bgit\s+reset\s+--hard\b",
-    r"\bformat-volume\b",
-    r"\b(?:stop|restart)-computer\b",
-    r"\breg\s+delete\b",
-    r"\bset-executionpolicy\b",
-    r"\|\s*(?:iex|invoke-expression)\b",
-    # Any mention of the occ folder: the model must never change its own permissions unseen.
-    r"\.occ[\\/]",
+    r"\bgit\s+push\b[^|;&]*(?:--force\b|-f\b)",
+    # Gaining privileges.
+    _AT_COMMAND + r"(?:sudo|doas|pkexec|su)\b",
+    # Permission and ownership changes on a whole tree, or world-writable files.
+    r"\bch(?:mod|own|grp)\s+[^|;&]*-[a-z]*R",
+    r"\bchmod\s+[^|;&]*\b(?:0?777|a\+w|o\+w)\b",
+    # Stopping the machine or its services.
+    _AT_COMMAND + r"(?:shutdown|reboot|poweroff|halt)\b",
+    r"\bsystemctl\s+(?:stop|disable|mask|kill|poweroff|reboot|halt)\b",
+    r"\bkill(?:all)?\s+[^|;&]*-(?:9|KILL)\b[^|;&]*\s(?:-1|1)\b",
+    r"\bcrontab\s+-r\b",
+    # Running code downloaded from the network.
+    r"\b(?:curl|wget)\b[^;&]*\|\s*(?:sudo\s+)?(?:ba|z|da|k)?sh\b",
+    r"\b(?:curl|wget)\b[^;&]*\|\s*(?:sudo\s+)?python[\d.]*\b",
+    # Reading another process's environment (where secrets such as the API key live).
+    r"/proc/[^\s/]+/environ",
+    r"--api-key\b",
+    # Any mention of an occ folder (the project's, or ~/.occ with the API key and the logs):
+    # the model must never change its own permissions or read the key unseen.
+    r"\.occ/",
 )
 _RISKY_RE: tuple[re.Pattern[str], ...] = tuple(
     re.compile(pattern, re.IGNORECASE) for pattern in RISKY_PATTERNS
@@ -78,7 +102,14 @@ _RISKY_RE: tuple[re.Pattern[str], ...] = tuple(
 
 
 class Choice(Enum):
-    """The user's answer to a permission prompt."""
+    """The user's answer to a permission prompt.
+
+    Attributes:
+        ONCE: Allow this call only.
+        SESSION: Allow the key for the rest of this session.
+        PROJECT: Save the key in `.occ/permissions.json`.
+        DENY: Refuse the call.
+    """
 
     ONCE = "once"
     SESSION = "session"
@@ -88,11 +119,21 @@ class Choice(Enum):
 
 @dataclass
 class PermissionRequest:
-    """What the prompt shows. `scopes` says which 'always' options are offered."""
+    """What the permission prompt shows.
+
+    Attributes:
+        tool_name: The tool being called.
+        summary: The one-line description (`Tool.describe_call`).
+        key: What an 'always' answer remembers (`Tool.permission_key`).
+        warning: A red warning for risky-looking calls, or None.
+        scopes: The 'always' options the prompt may offer.
+        preview: A diff or the first lines of a new file, or None.
+        note: Extra information, e.g. which commands of a compound line are not allowed yet.
+    """
 
     tool_name: str
     summary: str  # Tool.describe_call(...)
-    key: str  # Tool.permission_key(...), e.g. "run_command:get-childitem"
+    key: str  # Tool.permission_key(...), e.g. "run_command:git"
     warning: str | None  # set for risky-looking calls
     scopes: frozenset[Scope]  # the UI offers only these 'always' choices
     preview: str | None = None  # a diff or the first lines of a new file
@@ -101,7 +142,12 @@ class PermissionRequest:
 
 @dataclass(frozen=True)
 class PermissionDecision:
-    """Whether the call may run, and the reason. The agent reads `reason` to choose its message."""
+    """Whether a call may run, and why.
+
+    Attributes:
+        allowed: True if the call may run.
+        reason: Why; the agent reads it to choose its message.
+    """
 
     allowed: bool
     reason: DecisionReason
@@ -128,9 +174,14 @@ _LOCAL_RE: re.Pattern[str] = re.compile("|".join(LOCAL_ADDRESS_PATTERNS), re.IGN
 
 
 def find_warning(text: str) -> str | None:
-    """Return a warning if the text matches a risky pattern, otherwise None.
+    """Check text against the risky patterns and the local-address patterns.
 
-    A command that both matches a risky pattern and mentions a local address gets both.
+    Args:
+        text: The text to check (`Tool.risk_text`, e.g. the whole command).
+
+    Returns:
+        The warning(s), joined with '; ' (a command that both matches a risky pattern and
+        mentions a local address gets both), or None.
     """
     warnings: list[str] = []
     for pattern in _RISKY_RE:
@@ -148,10 +199,17 @@ class PermissionStore:
 
     The file is separate from config.toml, so writing it never touches the hand-edited config.
     A corrupt file is reported once (`problem`) and then treated as empty; it never crashes occ.
+
+    Attributes:
+        problem: Why an existing file could not be used, or None.
     """
 
     def __init__(self, path: Path) -> None:
-        """`path` is <project>/.occ/permissions.json; it need not exist yet."""
+        """Set up the store. Nothing is read until `load()`.
+
+        Args:
+            path: <project>/.occ/permissions.json; it need not exist yet.
+        """
         self._path = path
         self.problem: str | None = None  # set when the file exists but cannot be used
 
@@ -161,7 +219,12 @@ class PermissionStore:
         return self._path
 
     def load(self) -> set[str]:
-        """The saved keys. Missing file: empty set. Keys that cannot be saved are ignored."""
+        """Read the saved keys. A corrupt file sets `problem` and counts as empty.
+
+        Returns:
+            The saved keys; an empty set if the file is missing. Keys that cannot be saved are
+            ignored (and logged).
+        """
         if not self._path.is_file():
             return set()
         try:
@@ -184,15 +247,25 @@ class PermissionStore:
         return keys
 
     def add(self, key: str) -> None:
-        """Save one key. The write is atomic: a temporary file, then os.replace."""
+        """Save one key. The write is atomic (a 0600 temporary file, then `os.replace`).
+
+        Args:
+            key: The permission key.
+
+        Raises:
+            ValueError: The key cannot be saved (see `is_saveable`).
+            OSError: The file cannot be written; the old file is left whole.
+        """
         if not is_saveable(key):
             raise ValueError(f"this kind of permission cannot be saved: {key!r}")
         keys = sorted(self.load() | {key})
         payload = json.dumps({"version": PERMISSIONS_VERSION, "allow": keys}, indent=2)
-        self._path.parent.mkdir(parents=True, exist_ok=True)
+        self._path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         temp = self._path.with_name(self._path.name + ".tmp")
         try:
-            temp.write_text(payload + "\n", encoding="utf-8")
+            descriptor = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+                handle.write(payload + "\n")
             os.replace(temp, self._path)
         finally:
             if temp.exists():
@@ -204,7 +277,15 @@ class PermissionStore:
 
 
 def is_saveable(key: str) -> bool:
-    """Only run_command:<name> and web_fetch:<host> may be saved, and never a .occ path."""
+    """Check whether a key may be saved to the project.
+
+    Args:
+        key: The permission key.
+
+    Returns:
+        True only for `run_command:<name>` and `web_fetch:<host>`, and never if the key mentions
+        `.occ`.
+    """
     return key.startswith(SAVEABLE_PREFIXES) and ".occ" not in key.lower()
 
 
@@ -217,8 +298,13 @@ class PermissionManager:
         yolo: bool,
         store: PermissionStore | None = None,
     ) -> None:
-        """`ask` shows the prompt and returns the choice (None: no terminal, so deny);
-        `yolo` allows everything; `store` holds the project's saved keys (None: nothing is saved).
+        """Set up the manager and load the project's saved keys.
+
+        Args:
+            ask: Shows the prompt and returns the user's choice; None means there is no terminal,
+                so anything that would ask is denied.
+            yolo: Allow every call without asking.
+            store: The project's saved keys; None means nothing is saved.
         """
         self._ask = ask
         self._yolo = yolo
@@ -227,7 +313,18 @@ class PermissionManager:
         self._project_keys: set[str] = store.load() if store is not None else set()
 
     def check(self, tool: Tool, args: BaseModel, ctx: ToolContext) -> PermissionDecision:
-        """Return the decision for one call. Does not raise."""
+        """Decide whether one call may run, asking the user if needed.
+
+        The rules, in order, are in the module docstring.
+
+        Args:
+            tool: The tool being called.
+            args: The validated arguments.
+            ctx: The session context.
+
+        Returns:
+            Whether the call may run, and why.
+        """
         if not tool.needs_permission(args, ctx):
             return PermissionDecision(True, "no_permission_needed")
         if self._yolo:
@@ -291,18 +388,26 @@ class PermissionManager:
         return PermissionDecision(False, "denied_by_user")
 
     def _allowed_now(self) -> set[str]:
-        """Every key allowed for this session or saved in the project."""
+        """Collect every key allowed for this session or saved in the project.
+
+        Returns:
+            The keys.
+        """
         return self._session_keys | self._project_keys
 
     def allowed_keys(self) -> dict[str, Scope]:
-        """What is allowed beyond this call, for /permissions. Project keys win over session."""
+        """List what is allowed beyond a single call, for `/permissions`.
+
+        Returns:
+            Each allowed key and its scope; a project key wins over the same session key.
+        """
         result: dict[str, Scope] = {key: Scope.SESSION for key in sorted(self._session_keys)}
         for key in sorted(self._project_keys):
             result[key] = Scope.PROJECT
         return result
 
     def clear(self) -> None:
-        """/permissions clear: forget the session keys and delete the saved project keys."""
+        """Forget the session keys and delete the saved project keys (`/permissions clear`)."""
         self._session_keys.clear()
         self._project_keys.clear()
         if self._store is not None:
