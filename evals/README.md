@@ -17,16 +17,18 @@ with decision rules agreed *before* the run. → [Hamel Husain: Your AI product 
 
 Needs the model server running, and the web for W1/W2. 16 tasks × 5 runs takes about an hour.
 
-```powershell
-python -m evals.run --variant my-change --runs 5
-python -m evals.run --variant quick --runs 2 --tasks F1,E2,M1
-python -m evals.run --variant offline --no-network          # skips W1 and W2
-python -m evals.run --variant ps-check --shell powershell --thinking off
-python -m evals.run --variant debug --tasks E4 --runs 1 --keep   # keep the copy in %TEMP%\occ-eval
+```bash
+.venv/bin/python -m evals.run --variant my-change --runs 5
+.venv/bin/python -m evals.run --variant quick --runs 2 --tasks F1,E2,M1
+.venv/bin/python -m evals.run --variant offline --no-network          # skips W1 and W2
+.venv/bin/python -m evals.run --variant no-think --thinking off
+.venv/bin/python -m evals.run --variant debug --tasks E4 --runs 1 --keep   # keep the copy in $TMPDIR/occ-eval
 ```
 
 **Settings:** the runner uses the normal config sources, so your `~/.occ/config.toml` and the
-current folder's `.occ/config.toml` apply to eval runs too; `--shell` and `--thinking` go on top.
+current folder's `.occ/config.toml` apply to eval runs too; `--thinking` goes on top. (The
+`--shell` option is gone: occ runs bash on Linux only. The results below up to `noise-bash-think`
+were measured on Windows.)
 Run evals from the repo root with no personal overrides, or name the variant after them.
 
 **Safety:** the eval runs commands the model writes, for real. Every run works in a fresh copy of
