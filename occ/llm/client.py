@@ -7,6 +7,13 @@ Tool calls arrive as fragments: the first one for an `index` carries the id and 
 rest carry pieces of the JSON arguments. They are joined per index and decoded only after the
 stream ends (measured in Phase 1: spikes/phase1/results/t1_stream_TC4.json). Details and the
 server-sent events format: occ/llm/README.md.
+
+Attributes:
+    SSE_PREFIX: The prefix of a server-sent-events data line.
+    WRITE_TIMEOUT_S: Timeout for sending a request body.
+    POOL_TIMEOUT_S: Timeout for getting a connection from the pool.
+    START_HINT: Advice appended when the server cannot be reached.
+    UNAUTHORIZED_HINT: The message for HTTP 401 (occ and the server use different keys).
 """
 
 from __future__ import annotations
@@ -17,6 +24,7 @@ import os
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Protocol
 
 import httpx
@@ -31,9 +39,68 @@ SSE_PREFIX: str = "data:"
 WRITE_TIMEOUT_S: float = 30.0
 POOL_TIMEOUT_S: float = 5.0
 START_HINT: str = (
-    "start it with .\\scripts\\start_server.ps1 in another terminal, "
+    "start it with scripts/start_server.sh in another terminal, "
     "or set server.base_url in the config if it runs elsewhere"
 )
+
+
+UNAUTHORIZED_HINT: str = (
+    "the model server refused occ's API key (HTTP 401). occ and the server must use the same key: "
+    "both read ~/.occ/api_key first and fall back to $OCC_API_KEY. Restart the server after "
+    "changing the key (scripts/start_server.sh), or check server.api_key_file in the config"
+)
+
+
+def read_api_key(cfg: ServerConfig) -> str | None:
+    """Find the model server's API key, in the same order scripts/start_server.sh uses.
+
+    The order matters: if the two sources differ and occ picked the other one than the server, every
+    request would get HTTP 401. A disagreement is logged as a warning (the keys never are).
+
+    Args:
+        cfg: The server config (`api_key_file` and `api_key_env`).
+
+    Returns:
+        The first non-empty, non-comment line of `api_key_file` if that file exists, otherwise the
+        env var named by `api_key_env`, otherwise None.
+    """
+    from_file = _key_from_file(cfg.api_key_file) if cfg.api_key_file else None
+    from_env = os.environ.get(cfg.api_key_env, "").strip() if cfg.api_key_env else ""
+    if from_file is not None:
+        if from_env and from_env != from_file:
+            log.warning(
+                "$%s is set but differs from %s; using the file (as the server does)",
+                cfg.api_key_env,
+                cfg.api_key_file,
+            )
+        return from_file
+    return from_env or None
+
+
+def _key_from_file(name: str) -> str | None:
+    """Read the key from a key file. Warns if other users can read the file.
+
+    Args:
+        name: The file path; `~` is expanded.
+
+    Returns:
+        The first non-empty, non-comment line, or None if the file is missing, unreadable or empty.
+    """
+    path = Path(name).expanduser()
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        log.warning("cannot read the API key file %s: %s", path, exc)
+        return None
+    if path.stat().st_mode & 0o077:
+        log.warning("the API key file %s is readable by other users; chmod 600 it", path)
+    for line in lines:
+        stripped = line.strip()
+        if stripped and not stripped.startswith("#"):
+            return stripped
+    return None
 
 
 class LLMError(Exception):
@@ -61,16 +128,33 @@ class ChatModel(Protocol):
     ) -> AssistantTurn:
         """Send `messages` with the `tools` schemas and return the complete reply.
 
-        `on_text` and `on_reasoning` receive each piece of visible text and of thinking as it
-        arrives. Raises LLMError (or ServerUnavailable) for server trouble; KeyboardInterrupt
-        passes through.
+        Args:
+            messages: The conversation, as OpenAI chat messages.
+            tools: The tool schemas (`ToolRegistry.schemas()`); may be empty.
+            thinking: Whether the model should think before answering.
+            on_text: Called with each piece of visible text as it arrives.
+            on_reasoning: Called with each piece of thinking as it arrives.
+
+        Returns:
+            The complete reply.
+
+        Raises:
+            LLMError: The server reported an error or the reply could not be completed.
+            ServerUnavailable: The server cannot be reached.
+            KeyboardInterrupt: Passed through unchanged.
         """
         ...
 
 
 @dataclass
 class _PendingCall:
-    """A tool call while its fragments are still arriving."""
+    """A tool call while its fragments are still arriving.
+
+    Attributes:
+        id: The call id, from the first fragment.
+        name: The tool name, from the first fragment.
+        pieces: The pieces of the JSON arguments, in order.
+    """
 
     id: str | None = None
     name: str | None = None
@@ -83,13 +167,15 @@ class LLMClient:
     def __init__(self, cfg: ServerConfig, sampling: SamplingConfig | None = None) -> None:
         """Open an HTTP client for `cfg.base_url` with the configured timeouts.
 
-        If the environment variable named by `cfg.api_key_env` is set, every request carries it
-        as a Bearer token. `sampling` supplies temperature, top_p, min_p and max_tokens.
+        Args:
+            cfg: The server config. If an API key is configured (`read_api_key`), every request
+                carries it as a Bearer token.
+            sampling: Temperature, top_p, min_p and max_tokens. Defaults to `SamplingConfig()`.
         """
         self._cfg = cfg
         self._sampling = sampling or SamplingConfig()
         headers: dict[str, str] = {}
-        api_key = os.environ.get(cfg.api_key_env) if cfg.api_key_env else None
+        api_key = read_api_key(cfg)
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"  # never logged
         self._http = httpx.Client(
@@ -104,11 +190,19 @@ class LLMClient:
         )
 
     def __enter__(self) -> LLMClient:
-        """Use as `with LLMClient(...) as client:`; the connection is closed at the end."""
+        """Use as `with LLMClient(...) as client:`; the connection is closed at the end.
+
+        Returns:
+            This client.
+        """
         return self
 
     def __exit__(self, *exc_info: object) -> None:
-        """Close the connection pool."""
+        """Close the connection pool.
+
+        Args:
+            *exc_info: The exception details, if any (not suppressed).
+        """
         self.close()
 
     def close(self) -> None:
@@ -116,15 +210,30 @@ class LLMClient:
         self._http.close()
 
     def server_info(self) -> ServerInfo:
-        """Check that the server is up and read its model alias and context size."""
+        """Check that the server is up and read its model alias and context size.
+
+        Returns:
+            The model alias and the context size (`n_ctx`).
+
+        Raises:
+            ServerUnavailable: The server cannot be reached.
+            LLMError: The server is not ready, refused the API key (HTTP 401), or sent an
+                unexpected `/props` answer.
+        """
         health = self._get("/health")
         if health.status_code != 200:
             raise LLMError(f"model server is not ready (HTTP {health.status_code}): {health.text}")
-        props = self._get("/props").json()
-        return ServerInfo(
-            model_alias=str(props.get("model_alias", self._cfg.model)),
-            n_ctx=int(props["default_generation_settings"]["n_ctx"]),
-        )
+        response = self._get("/props")
+        if response.status_code == 401:
+            raise LLMError(UNAUTHORIZED_HINT)
+        if response.status_code != 200:
+            raise LLMError(_server_error_text(response))
+        try:
+            props = response.json()
+            n_ctx = int(props["default_generation_settings"]["n_ctx"])
+        except (ValueError, KeyError, TypeError) as exc:
+            raise LLMError(f"unexpected /props answer from the model server: {exc!r}") from exc
+        return ServerInfo(model_alias=str(props.get("model_alias", self._cfg.model)), n_ctx=n_ctx)
 
     def stream_chat(
         self,
@@ -137,8 +246,23 @@ class LLMClient:
     ) -> AssistantTurn:
         """Send one chat request, stream the reply, and return the complete turn.
 
-        `on_text` and `on_reasoning` are called with each piece as it arrives. Tool-call
-        fragments are joined per index and decoded only after the stream ends.
+        Tool-call fragments are joined per index and decoded only after the stream ends. If the
+        server returned a tool call as raw `<function …>` text, the fallback parser extracts it.
+
+        Args:
+            messages: The conversation, as OpenAI chat messages.
+            tools: The tool schemas; omitted from the request when empty.
+            thinking: Whether the model should think before answering.
+            on_text: Called with each piece of visible text as it arrives.
+            on_reasoning: Called with each piece of thinking as it arrives.
+
+        Returns:
+            The complete reply: content, reasoning, tool calls, finish reason and usage.
+
+        Raises:
+            LLMError: An HTTP error (with a clear message for 401), an error in the stream, or a
+                read timeout.
+            ServerUnavailable: The server cannot be reached.
         """
         body = self._request_body(messages, tools, thinking)
         content_parts: list[str] = []
@@ -149,6 +273,8 @@ class LLMClient:
 
         try:
             with self._http.stream("POST", "/v1/chat/completions", json=body) as response:
+                if response.status_code == 401:
+                    raise LLMError(UNAUTHORIZED_HINT)
                 if response.status_code >= 400:
                     raise LLMError(_server_error_text(response))
                 for line in response.iter_lines():
@@ -203,7 +329,16 @@ class LLMClient:
     def _request_body(
         self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], thinking: bool
     ) -> dict[str, Any]:
-        """The JSON body of one chat request. Sampling values come from config."""
+        """Build the JSON body of one chat request. Sampling values come from the config.
+
+        Args:
+            messages: The conversation.
+            tools: The tool schemas; left out when empty.
+            thinking: Passed as `chat_template_kwargs.enable_thinking`.
+
+        Returns:
+            The request body (streaming, with usage reporting).
+        """
         body: dict[str, Any] = {
             "model": self._cfg.model,
             "messages": messages,
@@ -220,7 +355,18 @@ class LLMClient:
         return body
 
     def _get(self, path: str) -> httpx.Response:
-        """A GET with the same error mapping as streaming."""
+        """Send a GET with the same error mapping as streaming.
+
+        Args:
+            path: The endpoint, e.g. `/health`.
+
+        Returns:
+            The response, whatever its status code.
+
+        Raises:
+            ServerUnavailable: The server cannot be reached.
+            LLMError: The request timed out.
+        """
         try:
             return self._http.get(path)
         except httpx.ConnectError as exc:
@@ -231,12 +377,24 @@ class LLMClient:
             raise LLMError(f"model server timed out on {path} ({exc})") from exc
 
     def _unavailable_text(self) -> str:
-        """The 'cannot connect' message, with how to start the server."""
+        """Build the 'cannot connect' message.
+
+        Returns:
+            The message, with the server address and how to start it.
+        """
         return f"cannot connect to the model server at {self._cfg.base_url}; {START_HINT}"
 
 
 def _parse_sse_line(line: str) -> dict[str, Any] | None:
-    """Decode one SSE line into a chunk. Returns None for blank lines, comments and [DONE]."""
+    """Decode one server-sent-events line into a chunk.
+
+    Args:
+        line: One line of the stream.
+
+    Returns:
+        The decoded JSON object, or None for blank lines, comments, `[DONE]` and malformed JSON
+        (which is logged).
+    """
     if not line.startswith(SSE_PREFIX):
         return None
     payload = line[len(SSE_PREFIX) :].strip()
@@ -251,7 +409,12 @@ def _parse_sse_line(line: str) -> dict[str, Any] | None:
 
 
 def _add_fragment(pending: dict[int, _PendingCall], fragment: dict[str, Any]) -> None:
-    """Merge one tool-call fragment into its call. The first fragment carries id and name."""
+    """Merge one tool-call fragment into its call. The first fragment carries id and name.
+
+    Args:
+        pending: The calls being assembled, by index; updated in place.
+        fragment: One entry of `delta.tool_calls`.
+    """
     index = int(fragment.get("index", 0))
     call = pending.setdefault(index, _PendingCall())
     if fragment.get("id"):
@@ -264,7 +427,16 @@ def _add_fragment(pending: dict[int, _PendingCall], fragment: dict[str, Any]) ->
 
 
 def _finish_call(index: int, call: _PendingCall) -> ToolCall:
-    """Decode a finished call. Bad JSON becomes parse_error, never an exception."""
+    """Decode a finished call's arguments.
+
+    Args:
+        index: The call's index in the stream (unused except for ordering by the caller).
+        call: The assembled fragments.
+
+    Returns:
+        The tool call. Bad JSON, or JSON that is not an object, becomes `parse_error`, never an
+        exception. A call without an id gets a generated one.
+    """
     raw = "".join(call.pieces)
     if not raw.strip():
         raw = "{}"  # a tool with no arguments may be sent with none at all
@@ -293,7 +465,14 @@ def _finish_call(index: int, call: _PendingCall) -> ToolCall:
 
 
 def _usage_from(raw: dict[str, Any]) -> Usage:
-    """The token counts from a `usage` chunk (missing values count as 0)."""
+    """Read the token counts from a `usage` chunk.
+
+    Args:
+        raw: The chunk's `usage` object.
+
+    Returns:
+        The counts; missing values count as 0.
+    """
     return Usage(
         prompt_tokens=int(raw.get("prompt_tokens", 0)),
         completion_tokens=int(raw.get("completion_tokens", 0)),
@@ -301,7 +480,14 @@ def _usage_from(raw: dict[str, Any]) -> Usage:
 
 
 def _server_error_text(response: httpx.Response) -> str:
-    """The server's error message from a 4xx or 5xx body, or the raw text if it is not JSON."""
+    """Extract the server's error message from a 4xx or 5xx response.
+
+    Args:
+        response: The failed response (its body is read here).
+
+    Returns:
+        The server's `error.message`, or the status and the first 500 characters of the body.
+    """
     response.read()
     try:
         body = response.json()
@@ -313,7 +499,14 @@ def _server_error_text(response: httpx.Response) -> str:
 
 
 def _error_message(error: Any) -> str:
-    """llama-server errors are {'error': {'message': ...}}. Fall back to the text."""
+    """Turn a llama-server error object into text.
+
+    Args:
+        error: The `error` value; usually `{'message': ...}`.
+
+    Returns:
+        The message, or the value as text.
+    """
     if isinstance(error, dict) and error.get("message"):
         return str(error["message"])
     return str(error)
