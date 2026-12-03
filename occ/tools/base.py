@@ -8,6 +8,10 @@ Permission questions are answered per call (Phase 2): `needs_permission` decides
 asks at all, and `remember_scopes` says which "always" choices the prompt may offer for it.
 `validate` runs before the permission prompt, so a call that cannot succeed (for example an
 edit to a file the model has not read) is refused without bothering the user.
+
+Attributes:
+    TRUNCATION_HEAD_SHARE: The share of a truncated output kept from its start; the rest of the
+        budget keeps its end.
 """
 
 from __future__ import annotations
@@ -27,7 +31,12 @@ TRUNCATION_HEAD_SHARE: float = 0.4  # keep the first 40% of the allowed characte
 
 
 class Scope(Enum):
-    """How long an 'always' choice lasts. A tool offers only the scopes it names."""
+    """How long an 'always' choice lasts. A tool offers only the scopes it names.
+
+    Attributes:
+        SESSION: Until occ exits.
+        PROJECT: Saved to `.occ/permissions.json` in the project root.
+    """
 
     SESSION = "session"
     PROJECT = "project"  # saved to .occ/permissions.json
@@ -37,9 +46,13 @@ class Scope(Enum):
 class ToolContext:
     """What a tool may read from the session.
 
-    `cwd` is where relative paths start; run_command updates it. `project_root` is the folder occ
-    was started in: file tools act freely inside it. `read_state` maps a normcased absolute path
-    to the file's st_mtime_ns when the model last read or wrote it (read-before-write).
+    Attributes:
+        cwd: Where relative paths start. `run_command` updates it after a `cd`.
+        config: The session's configuration.
+        project_root: The folder occ was started in; file tools act freely inside it. Defaults
+            to the resolved `cwd`.
+        read_state: Maps a resolved absolute path to the file's `st_mtime_ns` when the model last
+            read or wrote it (read-before-write).
     """
 
     cwd: Path
@@ -48,15 +61,19 @@ class ToolContext:
     read_state: dict[str, int] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        """Default `project_root` to the resolved working directory."""
         if self.project_root is None:
             self.project_root = self.cwd.resolve()
 
 
 @dataclass
 class ToolResult:
-    """The result of one tool call. `output` is the text sent back to the model.
+    """The result of one tool call.
 
-    `exit_code` is set only by run_command; the audit log records it.
+    Attributes:
+        output: The text sent back to the model.
+        is_error: True if the call failed; the agent counts consecutive failures.
+        exit_code: The command's exit code. Set only by `run_command`; the audit log records it.
     """
 
     output: str
@@ -68,9 +85,11 @@ class ToolResult:
 class CommandAnalysis:
     """How a shell command splits into commands, for the permission rules (T6).
 
-    `simple` is True for one command. For a compound line `keys` holds one permission key per
-    command name (None if the line cannot be analysed safely); `names` holds the names for the
-    prompt.
+    Attributes:
+        simple: True for one simple command.
+        keys: One permission key per command name, or None if the line cannot be analysed
+            safely (then it is asked about every time).
+        names: The command names, for the permission prompt.
     """
 
     simple: bool
@@ -81,8 +100,14 @@ class CommandAnalysis:
 class Tool(ABC):
     """Base class for tools.
 
-    Subclasses set the class attributes and implement `run`. `Args` is a flat pydantic model
-    whose fields are the arguments the model must send.
+    Subclasses set the class attributes and implement `run`. The other hooks have safe defaults:
+    ask every time, offer no "always", no preview.
+
+    Attributes:
+        name: The tool name the model calls.
+        description: One or two short sentences; sent to the model on every request.
+        Args: A flat pydantic model whose fields are the arguments the model must send. It must
+            not have a class docstring: pydantic would copy it into the schema.
     """
 
     name: ClassVar[str]
@@ -90,7 +115,12 @@ class Tool(ABC):
     Args: ClassVar[type[BaseModel]]
 
     def schema(self) -> dict[str, Any]:
-        """Return the OpenAI tool dict. `title` keys pydantic adds are stripped to save tokens."""
+        """Build the OpenAI tool dict sent to the model.
+
+        Returns:
+            `{"type": "function", "function": {name, description, parameters}}`, with the `title`
+            keys pydantic adds stripped to save tokens.
+        """
         parameters = _strip_schema_titles(self.Args.model_json_schema())
         return {
             "type": "function",
@@ -102,69 +132,158 @@ class Tool(ABC):
         }
 
     def needs_permission(self, args: BaseModel, ctx: ToolContext) -> bool:
-        """Whether this call must ask the user. Default True (fail closed)."""
+        """Decide whether this call must ask the user.
+
+        Args:
+            args: The validated arguments.
+            ctx: The session context.
+
+        Returns:
+            True to ask (the default: fail closed), False to run without asking.
+        """
         return True
 
     def describe_call(self, args: BaseModel) -> str:
-        """One line for the UI and the permission prompt. Subclasses should make it readable."""
+        """Summarise the call in one line for the UI and the permission prompt.
+
+        Args:
+            args: The validated arguments.
+
+        Returns:
+            A readable one-line summary. Subclasses should override the JSON default.
+        """
         return f"{self.name} {json.dumps(args.model_dump(), ensure_ascii=False)}"
 
     def risk_text(self, args: BaseModel) -> str:
-        """The text the risky patterns are checked against. Default: the one-line summary.
+        """Give the text the risky patterns are checked against.
 
         A tool whose summary may be shortened must return the full text here, or a long call could
         hide a risky part past the cut.
+
+        Args:
+            args: The validated arguments.
+
+        Returns:
+            The text to check. Default: the one-line summary.
         """
         return self.describe_call(args)
 
     def permission_key(self, args: BaseModel, ctx: ToolContext) -> str:
-        """What 'always' remembers. The default is per tool, so all its calls share it."""
+        """Give the key an 'always' answer remembers.
+
+        Args:
+            args: The validated arguments.
+            ctx: The session context.
+
+        Returns:
+            The key. The default is the tool name, so all its calls share it.
+        """
         return self.name
 
     def remember_scopes(self, args: BaseModel, ctx: ToolContext) -> frozenset[Scope]:
-        """The 'always' choices offered for this call. Empty set = ask every time (the default)."""
+        """List the 'always' choices the prompt may offer for this call.
+
+        Args:
+            args: The validated arguments.
+            ctx: The session context.
+
+        Returns:
+            The offered scopes. An empty set (the default) means ask every time.
+        """
         return frozenset()
 
     def warning(self, args: BaseModel, ctx: ToolContext) -> str | None:
-        """An extra warning for the prompt (for example a protected folder). None = no warning.
+        """Give an extra warning for the prompt, for example a protected folder.
 
-        The permission manager also checks the describe_call text against the risky patterns.
+        The permission manager also checks `risk_text` against the risky patterns.
+
+        Args:
+            args: The validated arguments.
+            ctx: The session context.
+
+        Returns:
+            The warning text, or None for no warning.
         """
         return None
 
     def analyse_command(self, args: BaseModel, ctx: ToolContext) -> CommandAnalysis | None:
-        """Split a shell command into its commands, for compound-command rules. None = not a
-        shell command, so the normal single-key rules apply."""
+        """Split a shell command into its commands, for the compound-command rules.
+
+        Args:
+            args: The validated arguments.
+            ctx: The session context.
+
+        Returns:
+            The analysis, or None if this is not a shell command (the normal single-key rules
+            then apply).
+        """
         return None
 
     def preview(self, args: BaseModel, ctx: ToolContext) -> str | None:
-        """Text shown in the permission prompt, such as a diff. Changes nothing."""
+        """Build text shown in the permission prompt, such as a diff. Changes nothing.
+
+        Args:
+            args: The validated arguments.
+            ctx: The session context.
+
+        Returns:
+            The preview text, or None for no preview.
+        """
         return None
 
     def validate(self, args: BaseModel, ctx: ToolContext) -> str | None:
-        """An error message if this call cannot succeed, else None. Runs before the prompt.
+        """Check, before the prompt, whether this call can succeed at all.
 
-        Only checks that need no change to anything belong here. run() must check again.
+        Only checks that change nothing belong here; `run()` must check again.
+
+        Args:
+            args: The validated arguments.
+            ctx: The session context.
+
+        Returns:
+            An error message if the call cannot succeed, else None.
         """
         return None
 
     def output_limit(self, ctx: ToolContext) -> int:
-        """Largest output sent to the model, in characters: the per-tool override from the
-        config (agent.tool_output_limits), or agent.tool_output_max_chars."""
+        """Give the largest output sent to the model, in characters.
+
+        Args:
+            ctx: The session context.
+
+        Returns:
+            The per-tool override from `agent.tool_output_limits`, else
+            `agent.tool_output_max_chars`.
+        """
         agent = ctx.config.agent
         return agent.tool_output_limits.get(self.name, agent.tool_output_max_chars)
 
     @abstractmethod
     def run(self, args: BaseModel, ctx: ToolContext) -> ToolResult:
-        """Do the work. Return a ToolResult; do not raise for expected failures."""
+        """Do the work.
+
+        Args:
+            args: The validated arguments.
+            ctx: The session context. A tool may update `ctx.cwd` and `ctx.read_state`.
+
+        Returns:
+            The result. Expected failures are returned with `is_error=True`, never raised.
+        """
 
 
 def truncate(text: str, max_chars: int) -> str:
-    """Shorten text to about max_chars, keeping its start and its end.
+    """Shorten text to about `max_chars`, keeping its start and its end.
 
     The end usually holds the errors and summaries, so it gets 60% of the budget and the start
-    gets 40%. The omitted middle is replaced by a marker. The result is never longer than
-    max_chars plus the marker.
+    gets 40%. The omitted middle is replaced by a marker.
+
+    Args:
+        text: The text to shorten.
+        max_chars: The character budget.
+
+    Returns:
+        The text unchanged if it fits, else head + marker + tail. Never longer than `max_chars`
+        plus the marker.
     """
     if len(text) <= max_chars:
         return text
@@ -180,6 +299,12 @@ def _strip_schema_titles(node: Any) -> Any:
     """Remove pydantic's schema `title` entries, but keep any argument that is named 'title'.
 
     Property names live under a `properties` map, where 'title' is a field name, not metadata.
+
+    Args:
+        node: A JSON schema, or any part of one.
+
+    Returns:
+        A cleaned copy.
     """
     if isinstance(node, dict):
         cleaned: dict[str, Any] = {}
