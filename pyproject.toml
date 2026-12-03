@@ -34,11 +34,24 @@ target-version = "py312"
 extend-exclude = ["spikes/phase0", "plans", "docs"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "BLE"]
+select = ["E", "F", "I", "B", "UP", "BLE", "D"]
+
+[tool.ruff.lint.pydocstyle]
+# Google style, as read by Sphinx's napoleon extension (Args:, Returns:, Raises:, Attributes:).
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+# Test functions are named after the behaviour they check; spikes are records kept as they ran.
+"tests/**" = ["D"]
+"spikes/**" = ["D"]
+# The eval fixture is data the model edits (task M2 asks it to add a docstring): never change it.
+"evals/fixture_project/**" = ["D"]
+# conftest.py holds the shared fixtures, so it is documented like product code.
+"tests/conftest.py" = []
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [
     "live: needs a running llama-server (run with OCC_LIVE=1)",
-    "slow: starts real PowerShell or Git Bash processes (run with OCC_SLOW=1)",
+    "slow: starts real bash processes (run with OCC_SLOW=1)",
 ]
