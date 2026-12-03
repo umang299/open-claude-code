@@ -13,27 +13,28 @@ is set up the way it is. The measurements come from [phase0-findings.md](phase0-
 
 | Piece | Where | Version / size |
 |---|---|---|
-| Model | `~/models/MiniCPM5-2B-Q8_0.gguf` **inside WSL** (downloaded to `.local/models/` first) | 2.68 GB, SHA-256 `c5415f89…ba078` ([Hugging Face](https://huggingface.co/openbmb/MiniCPM5-2B-GGUF)) |
+| Model | `.local/models/MiniCPM5-2B-Q8_0.gguf` (or `~/models/`) | 2.68 GB, SHA-256 `c5415f89…ba078` ([Hugging Face](https://huggingface.co/openbmb/MiniCPM5-2B-GGUF)) |
 | Alternative model | `.local/models/MiniCPM5-2B-Q4_K_M.gguf` | 1.56 GB; not used (fails more tool-call checks) |
-| Server | `~/llama.cpp/build/bin/llama-server` **inside WSL2 (Ubuntu-24.04)** | llama.cpp build `b12774` (commit `171527522`), built with CUDA |
-| Launcher | [`scripts/start_server.ps1`](../scripts/README.md) (Windows) → `wsl.exe` → [`scripts/wsl-llama-server.sh`](../scripts/wsl-llama-server.sh) | all the flags below, with checks |
-| GPU | NVIDIA RTX 3050 Ti Laptop | 4,096 MiB; driver 610.60 (CUDA 13.3), shared by Windows and WSL |
+| Server | `~/llama.cpp/build/bin/llama-server` | llama.cpp build `b12774` (commit `171527522`), built with CUDA |
+| Launcher | [`scripts/start_server.sh`](../scripts/README.md) | all the flags below, with checks |
+| GPU | NVIDIA RTX 3050 Ti Laptop (the reference machine) | 4,096 MiB; driver 610.60 (CUDA 13.3) |
 
-**The server runs only inside WSL2, never as a Windows program.** Windows Smart App Control blocks
-the unsigned Windows build of llama.cpp, and its verdict changes from day to day
-([the issue](../content/issues/2026-12-02-smart-app-control-blocks-llama-server.md)). `wsl.exe` is
-signed by Microsoft, and Linux programs inside WSL are not checked by Smart App Control. occ still
-runs on Windows and reaches the server at `127.0.0.1:8080`, because WSL forwards the port.
+occ and the server both run on Linux, on the same machine: occ reaches the server at
+`127.0.0.1:8080`. The reference machine runs both inside **WSL2 (Ubuntu-24.04)** on a Windows
+laptop; a native Linux install works the same way. (Until 2026-12-03 occ ran on Windows and only the
+server ran in WSL, because Windows Smart App Control blocked the Windows build of llama.cpp:
+[the issue](../content/issues/2026-12-02-smart-app-control-blocks-llama-server.md).)
 
-## Setting up the server in WSL2
+## Setting up the server
 
-Once per machine. Lines starting with `PS>` are Windows PowerShell; lines starting with `$` are
-Ubuntu. **Never install an NVIDIA driver inside Linux**: WSL uses the Windows driver.
+Once per machine. On **WSL2**: install it from an Administrator PowerShell with
+`wsl --install -d Ubuntu-24.04` (`wsl -l -v` must show VERSION 2), and **never install an NVIDIA
+driver inside Linux**: WSL uses the Windows driver. On **native Linux**: install the NVIDIA driver
+from your distribution first.
 
-1. **WSL2 and Ubuntu** (PowerShell as Administrator): `PS> wsl --install -d Ubuntu-24.04`, restart
-   if asked, choose a Linux user name and password. `PS> wsl -l -v` must show VERSION 2.
-2. **GPU visible from Linux:** `$ nvidia-smi` lists the RTX 3050 Ti.
-3. **Build tools and the CUDA toolkit for WSL:**
+1. **GPU visible from Linux:** `nvidia-smi` lists the GPU. (`scripts/check_env.sh` shows the details.)
+2. **Build tools and the CUDA toolkit** (the commands below are for WSL; on native Ubuntu use the
+   `ubuntu2404` repository instead of `wsl-ubuntu`):
    ```bash
    $ sudo apt update && sudo apt install -y build-essential cmake git curl libcurl4-openssl-dev
    $ wget https://developer.download.nvidia.com/compute/cuda/repos/wsl-ubuntu/x86_64/cuda-keyring_1.1-1_all.deb
@@ -41,24 +42,19 @@ Ubuntu. **Never install an NVIDIA driver inside Linux**: WSL uses the Windows dr
    $ sudo apt install -y cuda-toolkit-12-9   # the highest version not above the driver's CUDA (13.3)
    $ echo 'export PATH=/usr/local/cuda/bin:$PATH' >> ~/.bashrc && source ~/.bashrc
    ```
-4. **llama.cpp, the same build as measured in Phase 0:**
+3. **llama.cpp, the same build as measured in Phase 0:**
    ```bash
    $ git clone https://github.com/ggml-org/llama.cpp ~/llama.cpp && cd ~/llama.cpp
    $ git checkout b12774                      # or: git checkout 171527522
    $ cmake -B build -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=86 -DCMAKE_BUILD_TYPE=Release
    $ cmake --build build --config Release -j $(nproc) --target llama-server
    ```
-   `86` is the RTX 3050 Ti's compute capability.
-5. **The model on Linux's own disk** (it loads much faster than through `/mnt/d`):
-   `$ mkdir -p ~/models && cp /mnt/d/open-claude-code/.local/models/MiniCPM5-2B-Q8_0.gguf ~/models/`
-   and check `sha256sum` against the hash above.
-6. **Start it** from Windows with `.\scripts\start_server.ps1`, then check with
-   `PS> Invoke-RestMethod http://127.0.0.1:8080/health`. If Windows cannot connect, add
-   `networkingMode=mirrored` under `[wsl2]` in `%USERPROFILE%\.wslconfig` and run `wsl --shutdown`.
-
-The API key reaches the server without appearing on any command line: `start_server.ps1` adds
-`OCC_API_KEY/u` to `WSLENV`, so Windows passes the variable into WSL, and
-`scripts/wsl-llama-server.sh` adds `--api-key` there.
+   `86` is the RTX 3050 Ti's compute capability; use your GPU's.
+4. **The model:** `.venv/bin/python scripts/download_model.py` puts it in `.local/models/` and checks
+   its SHA-256. In WSL, keep the repo (and so the model) on the Linux disk, not under `/mnt/c`: it
+   loads much faster.
+5. **The API key, once:** `scripts/start_server.sh --new-key` (see §6).
+6. **Start it** with `scripts/start_server.sh`, then check with `curl http://127.0.0.1:8080/health`.
 
 ---
 
@@ -97,14 +93,12 @@ for a quantized V cache. → [FlashAttention paper](https://arxiv.org/abs/2205.1
 
 ## 3. The server command, flag by flag
 
-`scripts/start_server.ps1` builds and prints this command (the API key is masked, and in reality
-it is added inside WSL, not on this command line):
+`scripts/start_server.sh` builds, prints and `exec`s this command:
 
 ```
-wsl.exe -d Ubuntu-24.04 --exec bash /mnt/d/open-claude-code/scripts/wsl-llama-server.sh
-  /home/<you>/llama.cpp/build/bin/llama-server -m /home/<you>/models/MiniCPM5-2B-Q8_0.gguf
+/home/<you>/llama.cpp/build/bin/llama-server -m <repo>/.local/models/MiniCPM5-2B-Q8_0.gguf
   --host 127.0.0.1 --port 8080 -c 16384 -ngl 99 -ctk f16 -ctv f16 -a MiniCPM5-2B --jinja -fa on
-  -np 1 -lv 4 --temp 1.0 --top-p 0.95 --min-p 0.0 --no-webui [--api-key ***]
+  -np 1 -lv 4 --temp 1.0 --top-p 0.95 --min-p 0.0 --no-webui [--api-key-file <file>]
 ```
 
 | Flag | Value | Why |
@@ -122,12 +116,12 @@ wsl.exe -d Ubuntu-24.04 --exec bash /mnt/d/open-claude-code/scripts/wsl-llama-se
 | `--temp 1.0 --top-p 0.95` | sampling | MiniCPM's recommendation. occ also sends these per request. |
 | `--min-p 0.0` | **required** | llama.cpp's default 0.05 makes this model repeat itself (MiniCPM docs). |
 | `-np 1` | one slot | A single-user CLI; slightly less VRAM than the default 4 slots. |
-| `--no-webui` | off | The built-in web UI is not needed and widens the surface. `-WebUi` turns it on. |
-| `--api-key` | from `OCC_API_KEY` | Only if the variable is set; then everything except `/health` needs the key. |
+| `--no-webui` | off | The built-in web UI is not needed and widens the surface. `--webui` turns it on. |
+| `--api-key-file` | `~/.occ/api_key`, or `OCC_API_KEY` through a pipe | Only if a key exists; then everything except `/health` needs it. Never `--api-key`: command lines are visible to every local process. |
 
 The script refuses to start if the model or server binary is missing or the port is in use, and
-warns in yellow when less than 3,100 MiB of GPU memory is free. `-DryRun` prints the command without
-starting anything. Full parameter list: [scripts/README.md](../scripts/README.md).
+warns when less than 3,100 MiB of GPU memory is free. `--dry-run` prints the command without
+starting anything. Full option list: [scripts/README.md](../scripts/README.md).
 
 ---
 
@@ -233,17 +227,33 @@ Thinking is **on** by default in occ (Phase 2: 98.8% vs 82.5% eval pass rate), a
 
 ## 6. The API key
 
-```powershell
-[Environment]::SetEnvironmentVariable('OCC_API_KEY', [guid]::NewGuid().ToString('N'), 'User')
+```bash
+scripts/start_server.sh --new-key     # writes a random key to ~/.occ/api_key, mode 600
 ```
 
-Then open a **new** terminal and restart the server. Measured on a test server (Phase 2 close-out):
-with the key set, `/health` answers without it; `/v1/models`, `/props`, `/slots`, `/tokenize`,
-`/v1/chat/completions` and `/completion` return 401 without it.
+Then restart the server. Measured on a test server (Phase 2 close-out): with the key set, `/health`
+answers without it; `/v1/models`, `/props`, `/slots`, `/tokenize`, `/v1/chat/completions` and
+`/completion` return 401 without it. Re-checked on Linux on 2026-12-03 (401 without, 200 with).
 
-occ reads the key from the variable named in `server.api_key_env` and sends it as
-`Authorization: Bearer …`. It never logs it, and it removes it from the environment of the shell
-commands the model runs. A **server started before the key existed has no key** until restarted.
+Where the key comes from. **Both sides use the same order, the file first**, so they always agree:
+- **occ**: the file `server.api_key_file` (`~/.occ/api_key`) if it exists, otherwise the env var
+  named in `server.api_key_env` (`OCC_API_KEY`). If both exist and differ, occ uses the file and
+  logs a warning. It sends the key as `Authorization: Bearer …`, never logs it, and removes the env
+  var from the environment of the shell commands the model runs.
+- **the server**: `start_server.sh` passes the file with `--api-key-file`; if there is no file but
+  `OCC_API_KEY` is set, it passes the value through a pipe (`/dev/fd/N`) and drops the variable from
+  the server's environment. The key never appears in `ps`. If both exist and differ, it prints a
+  note and uses the file.
+
+**On WSL, a leftover `OCC_API_KEY` can come from Windows**: the old Windows setup put
+`OCC_API_KEY/u` in the Windows `WSLENV` variable, which copies the Windows value into every WSL
+shell. With a key file this is harmless now, but you can remove it: in Windows, edit the user
+environment variable `WSLENV` and delete `OCC_API_KEY/u` (and the Windows `OCC_API_KEY` itself),
+then open a new terminal.
+
+The file is the better choice: an environment variable is copied into every program you start and
+can be read from `/proc/<pid>/environ` by any process of yours. A **server started before the key
+existed has no key** until restarted.
 
 ---
 
@@ -251,21 +261,21 @@ commands the model runs. A **server started before the key existed has no key** 
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `WSL distribution 'Ubuntu-24.04' not found` / `llama-server not found in WSL` / `model file not found in WSL` | The WSL setup is incomplete | Follow [Setting up the server in WSL2](#setting-up-the-server-in-wsl2) |
-| `$'\r': command not found` | `scripts/wsl-llama-server.sh` got Windows line endings | `wsl -d Ubuntu-24.04 -- sed -i 's/\r$//' /mnt/d/open-claude-code/scripts/wsl-llama-server.sh` |
-| `port 8080 is already in use` | An old server is still running in WSL | `wsl -d Ubuntu-24.04 -- pkill llama-server` |
-| `cannot connect to the model server` from occ | Server not started, a different address, or WSL is not forwarding the port | Start `scripts/start_server.ps1`; check `Invoke-RestMethod http://127.0.0.1:8080/health`; if WSL does not forward, use `networkingMode=mirrored` in `.wslconfig`; or `--base-url` / `server.base_url` |
-| HTTP 401 from occ | The server has a key but occ's terminal does not (or the other way round) | Open a new terminal so `OCC_API_KEY` is visible to both; restart the server |
-| Log shows fewer than 43/43 layers offloaded | Not enough free VRAM | Close GPU-heavy apps; lower `-CtxSize` or use `-KvCacheType q8_0` |
+| `llama-server not found or not executable` / `model file not found` | The setup is incomplete | Follow [Setting up the server](#setting-up-the-server), or pass `--server` / `--model` |
+| `Permission denied` running `scripts/start_server.sh` | The executable bit was lost (for example after editing from the Windows side of WSL) | `chmod +x scripts/*.sh`, or run `bash scripts/start_server.sh` |
+| `$'\r': command not found` | A script got Windows line endings | `sed -i 's/\r$//' scripts/*.sh` (`.gitattributes` keeps them LF in git) |
+| `port 8080 is already in use` | An old server is still running | `pkill llama-server` |
+| `cannot connect to the model server` from occ | Server not started, or a different address | Start `scripts/start_server.sh`; check `curl http://127.0.0.1:8080/health`; or `--base-url` / `server.base_url` |
+| "the model server refused occ's API key (HTTP 401)" | The server was started with a different key than occ reads (for example before `--new-key`) | Restart the server: both now read `~/.occ/api_key` first, then `OCC_API_KEY` |
+| Log shows fewer than 43/43 layers offloaded | Not enough free VRAM | Close GPU-heavy apps; lower `--ctx-size` or use `--kv-cache-type q8_0` |
 | Prefill suddenly 5× slower | GPU memory overflowed into system RAM | As above (row B4 behaviour) |
 | Model repeats itself | `min_p` default | `--min-p 0.0` (the script sets it) |
 | Model download stalls at 0 bytes | The `hf-xet` transport | `download_model.py` sets `HF_HUB_DISABLE_XET=1` by default |
-| "An Application Control policy has blocked this file" | Windows Smart App Control blocked an unsigned Windows program | The server no longer runs on Windows; for occ itself use `python -m occ`. See [SECURITY.md §7](SECURITY.md#7-windows-smart-app-control) |
 | Long first-token delay with thinking on | The model reasons before answering | Expected (~1–2 s per step); `/think` to turn it off |
 
-Server logs are in `.local/logs/server-<time>-c<ctx>-<kv>.log` (UTF-8, written by
-`start_server.ps1` on the Windows side). This llama.cpp build does not log individual HTTP requests,
-even at high verbosity.
+Server logs are in `.local/logs/server-<time>-c<ctx>-<kv>.log` (a copy of the terminal output,
+written with `tee`). This llama.cpp build does not log individual HTTP requests, even at high
+verbosity.
 
 ---
 
@@ -273,12 +283,12 @@ even at high verbosity.
 
 The client only needs an OpenAI-compatible URL, so most changes are configuration:
 
-- **Another GGUF:** copy it to `~/models` in WSL, then `.\scripts\start_server.ps1 -ModelPath ~/models/<file>.gguf`. Re-run the eval
+- **Another GGUF:** `scripts/start_server.sh --model ~/models/<file>.gguf`. Re-run the eval
   suite before making it the default; the model's tool-call behaviour is what matters.
-- **More context:** `-CtxSize 32768 -KvCacheType q8_0` (row B3).
+- **More context:** `--ctx-size 32768 --kv-cache-type q8_0` (row B3).
 - **Another server** (remote, or WSL + SGLang): set `server.base_url` and `server.model` in
   `.occ/config.toml`. The fallback XML parser covers servers that do not parse MiniCPM's tool calls.
-- **A newer llama.cpp build:** `git checkout <tag>` in `~/llama.cpp` inside WSL and rebuild; re-run the Phase 0 smoke tests (`spikes/phase0/s1–s4`) and the live
+- **A newer llama.cpp build:** `git checkout <tag>` in `~/llama.cpp` and rebuild; re-run the Phase 0 smoke tests (`spikes/phase0/s1–s4`) and the live
   tests (`OCC_LIVE=1`), and record the build number in the docs. A build that stops parsing tool
   calls would show up as raw `<function` text in `content`.
 
