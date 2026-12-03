@@ -213,15 +213,15 @@ def test_policy_approves_and_denies_as_specified(workdir: Path) -> None:
     assert not policy.check(ReadFileTool(), ReadFileArgs(path=outside), ctx).allowed
     assert policy.check(WebSearchTool(), WebSearchArgs(query="x"), ctx).allowed
     assert policy.check(WebFetchTool(), WebFetchArgs(url="https://example.com"), ctx).allowed
-    assert policy.check(RunCommandTool(), RunCommandArgs(command="Get-ChildItem"), ctx).allowed
-    risky = RunCommandArgs(command="Remove-Item C:\\x -Recurse")
+    assert policy.check(RunCommandTool(), RunCommandArgs(command="ls -la"), ctx).allowed
+    risky = RunCommandArgs(command="rm -rf /tmp/x")
     assert not policy.check(RunCommandTool(), risky, ctx).allowed
 
 
 def test_policy_never_saves_anything(workdir: Path) -> None:
     ctx = ToolContext(cwd=workdir, config=OccConfig(), project_root=workdir)
     policy = EvalPermissions()
-    policy.check(RunCommandTool(), RunCommandArgs(command="Get-ChildItem"), ctx)
+    policy.check(RunCommandTool(), RunCommandArgs(command="ls -la"), ctx)
     assert policy.allowed_keys() == {}
     assert not (workdir / ".occ").exists()
 
