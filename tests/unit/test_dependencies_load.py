@@ -1,6 +1,6 @@
 """Every runtime dependency and every occ module loads on this machine (close-out C1.4).
 
-Add any new dependency to RUNTIME_DEPENDENCIES (Phase 3: PyYAML goes here on its first day).
+Add any new dependency to RUNTIME_DEPENDENCIES.
 """
 
 from __future__ import annotations
@@ -25,12 +25,19 @@ RUNTIME_DEPENDENCIES: dict[str, str] = {
     "bs4": "beautifulsoup4",
     "markdownify": "markdownify",
     "bashlex": "bashlex",
+    "yaml": "pyyaml",
 }
 
 
 @pytest.mark.parametrize("name", sorted(RUNTIME_DEPENDENCIES))
 def test_runtime_dependency_loads(name: str) -> None:
     importlib.import_module(name)
+
+
+def test_yaml_safe_load_works() -> None:
+    import yaml
+
+    assert yaml.safe_load("a: 1") == {"a": 1}
 
 
 def test_every_occ_module_loads() -> None:

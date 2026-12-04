@@ -15,6 +15,7 @@ dependencies = [
     "beautifulsoup4>=4.12",
     "markdownify>=1.0",
     "bashlex>=0.18",
+    "pyyaml>=6.0",
 ]
 
 [project.optional-dependencies]
@@ -25,6 +26,9 @@ occ = "occ.__main__:main"
 
 [tool.setuptools.packages.find]
 include = ["occ*"]
+
+[tool.setuptools.package-data]
+occ = ["builtin_skills/*/*"]
 
 [tool.ruff]
 line-length = 100
