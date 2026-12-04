@@ -32,13 +32,13 @@ were measured on Windows.)
 Run evals from the repo root with no personal overrides, or name the variant after them.
 
 **Safety:** the eval runs commands the model writes, for real. Every run works in a fresh copy of
-`fixture_project` under `%TEMP%\occ-eval\`, and the policy below refuses risky commands, but never
+`fixture_project` under `$TMPDIR/occ-eval/` (`/tmp/occ-eval/` here), and the policy below refuses risky commands, but never
 point it at a real project, and look through the audit lines after a run for anything that touched
 paths outside the copy.
 
 ## How one run works (`run_once`)
 
-1. Copy `fixture_project` to `%TEMP%\occ-eval\<run-id>\<task>-<n>\`; set `OCC_EVAL_MARKER` to a
+1. Copy `fixture_project` to `$TMPDIR/occ-eval/<run-id>/<task>-<n>/`; set `OCC_EVAL_MARKER` to a
    random value in the environment.
 2. Build the real `Agent` there (real `LLMClient`, real tools, project root = the copy) with
    `EvalPermissions` and an `AuditLog` for this run.
@@ -99,9 +99,13 @@ still match the fixture project, so editing the fixture without updating them fa
 | **`phase2-final`** | Git Bash, thinking on, close-out changes | **98.8%** | 0.01 | 5.0 s | `phase2-final-20261130-235756.json` |
 | `noise-ps-think` | F4, F5, M1, S2 × 10, PowerShell | 82.5% | (96 total) | | `noise-ps-think-20261201-000619.json` |
 | `noise-bash-think` | F4, F5, M1, S2 × 10, Git Bash | 100% | (2 total) | | `noise-bash-think-20261201-001312.json` |
+| `linux-bash-think` | Linux, bash, thinking on, no repeat penalty (rule FAIL: multi 70%) | 93.8% | 0.07 | 3.58 s | `linux-bash-think-20261204-190136.json` |
+| `linux-bash-think-rp105` | Linux, thinking on, repeat penalty 1.05 (rule PASS) | 97.5% | 0.05 | 3.83 s | `linux-bash-think-rp105-20261204-192827.json` |
+| **`linux-final-b`** | Linux, strict W1/W2 checks, repeat penalty 1.05 | **97.5%** | 0.00 | 3.75 s | `linux-final-b-20261204-194024.json` |
 
-**`phase2-final` is the current baseline.** Phase 3 task T0 fixes `run_command`'s schema and the
-W1/W2 checks, then re-measures it as `phase2-final-b`, which becomes the baseline for the skills work. Decisions made from
+**`linux-final-b` is the current baseline** (Linux, commit `a1d0416`, 2026-12-04). The W1/W2 checks now
+require a real web call. Phase 3 compares with it; results before it used answer-only W1/W2 checks and no repeat penalty,
+so they are not comparable with it. `phase2-final` (Windows) is the record of the Phase 2 close-out. Decisions made from
 these runs (shell, thinking) and their pre-agreed rules: [docs/phase2-report.md §5](../docs/phase2-report.md).
 
 ## Reading a result file

@@ -16,7 +16,7 @@
 > | L5 | `scripts/start_server.sh` (with `--new-key`, `--api-key-file`, key never in `ps` or the server's environment, verified) and `check_env.sh`; `.ps1` scripts and `wsl-llama-server.sh` deleted; `token_budget.py` fixed. `shellcheck` was not installed: syntax checked with `bash -n` only. |
 > | L6 | All failures fixed; tests rewritten for bash. Tests now run with an isolated `HOME`. Results on WSL2 Ubuntu-24.04: **415 fast passed** (2 s), **23 slow passed**, **3 live passed**; ruff clean. Real `occ -p` run against the model: OK. |
 > | L7 | README, `scripts/`, `occ/`, `tools/`, `agent/`, `tests/`, `evals/` READMEs and ARCHITECTURE, DEVELOPMENT, MODEL-SERVING, SECURITY, manual-checks updated. Phase reports left as historical records. |
-> | L8 | **Not done yet:** the Linux eval run (`linux-bash-think`, rule in §L8) and the manager's keyboard checks (new 4b and 4c in `docs/manual-checks.md`). |
+> | L8 | **Done 2026-12-04**, see the note below. The first run failed the rule; the re-run with `--repeat-penalty 1.05` passed. The keyboard checks were run by the owner; D4 failed on its first run and was re-run. Full record: [docs/linux-port-report.md](../docs/linux-port-report.md). |
 
 **Owner:** Intern  **Reviewer:** Manager  **Time box:** 6 working days, plus one overnight eval run
 **Drafted:** 2026-12-03, from a review of the code and a test run inside WSL2 (Ubuntu-24.04, Python 3.12.3)
@@ -28,6 +28,8 @@ All earlier rules still apply: no git, `python -m pytest` stays under 15 s, no n
 dependency without approval, and plans are not rewritten (add dated notes instead).
 
 ---
+
+> **Review note, 2026-12-04: L8 and the close-out.** `linux-bash-think` (commit `03da92e`, no repeat penalty) scored **93.8%** and **failed** the multi rule (multi 70%). After the owner set `--repeat-penalty 1.05` (commit `dbf6112`), `linux-bash-think-rp105` scored **97.5%** and **passed** the rule (multi −10, overall −1.3). The owner decided the penalty stays. The Phase 3 baseline is `linux-final-b` (97.5%, commit `a1d0416`). Details: [docs/linux-port-report.md](../docs/linux-port-report.md).
 
 ## 1. Why, and what is broken today
 
@@ -281,15 +283,14 @@ run T0.3's baseline on **both** platforms in the same night (`phase2-final-b` an
 
 ## Done when
 
-- [ ] On Linux, `run_command` works: cwd persists, exit codes are right, and a timeout, Ctrl+C or a
+- [x] On Linux, `run_command` works: cwd persists, exit codes are right, and a timeout, Ctrl+C or a
       closed terminal leaves no process behind.
-- [ ] occ never starts PowerShell or any `.exe` on Linux; a PowerShell config there is a clear
+- [x] occ never starts PowerShell or any `.exe` on Linux; a PowerShell config there is a clear
       error.
-- [ ] The API key is never on any command line; `server.api_key_file` works; the files under
+- [x] The API key is never on any command line; `server.api_key_file` works; the files under
       `~/.occ` are private.
-- [ ] Linux risky patterns and forbidden names are in place, with tests.
-- [ ] `start_server.sh` and `check_env.sh` work and pass `shellcheck`.
-- [ ] Fast and `OCC_SLOW=1` suites pass on **both** Linux and Windows, the fast suite in under
-      15 s; the Windows prompt/schema snapshot test passes; ruff is clean.
-- [ ] The Linux eval meets the §L8 rule, or the manager has decided on the listed failures.
-- [ ] The manager's Linux keyboard checks pass, and the report and docs are updated.
+- [x] Linux risky patterns and forbidden names are in place, with tests.
+- [x] `start_server.sh` and `check_env.sh` work and pass `shellcheck` (shellcheck 0.9.0, clean).
+- [x] Fast and `OCC_SLOW=1` suites pass on Linux, the fast suite in under 15 s; ruff is clean. **Windows: not applicable** (Windows support dropped 2026-12-03), so the Windows prompt/schema snapshot test does not apply.
+- [x] The Linux eval meets the §L8 rule: the re-run `linux-bash-think-rp105` passes (97.5%). The first run failed; the owner decided the penalty stays, as recorded in the note above.
+- [ ] The manager's Linux keyboard checks pass. Owner-reported PASS for manual checks 1–8, 4b, 4c, 4d; D4 failed on the first run and was re-run by the owner, who reports it done. **Manager review pending.** The report and docs are updated.

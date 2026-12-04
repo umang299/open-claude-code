@@ -9,10 +9,12 @@ Build a local, Claude-Code-like agentic CLI that runs entirely on this laptop (W
 **Status (2026-11-30):**
 - **Phase 0 is done.** See [docs/phase0-findings.md](../docs/phase0-findings.md). The model runs fully on the GPU at about 62 tokens/s, and llama.cpp returns tool calls already parsed.
 - **Phase 1 is done.** See [docs/phase1-report.md](../docs/phase1-report.md). Manual keyboard checks (2026-11-30): three of four passed. **Ctrl+C during a running command failed**: on Windows, Python's `communicate()` wait can't be interrupted. The fix is the first task of Phase 2.
-- **Phase 2 is built but not signed off.** See [docs/phase2-report.md](../docs/phase2-report.md). The close-out is in progress: [phase-2-closeout.md](phase-2-closeout.md) covers the two blockers decided on 2026-11-30, small fixes, an eval re-run and the keyboard demos.
+- **Phase 2 keyboard checks are recorded (2026-12-04); sign-off is pending the manager's review.** See [docs/phase2-report.md](../docs/phase2-report.md) §11 and [phase-2-closeout.md](phase-2-closeout.md). D4 failed on its first run and was re-run by the owner, who reports it done; the FAIL stays on record.
 - **Phase 3 (skills) follows the close-out.** See [phase-3-intern-guide.md](phase-3-intern-guide.md).
-- **Update 2026-12-03: occ now runs on Linux only** (WSL2 Ubuntu-24.04 on this laptop; Windows support dropped). See [linux-port.md](linux-port.md). Code and tests are done; the Linux eval run is pending. Rows below that mention Windows, Smart App Control, Git Bash or `.ps1` scripts describe how things were decided, and are superseded where the "Platform" row says so.
-- No git until further notice.
+- **Update 2026-12-03: occ now runs on Linux only** (WSL2 Ubuntu-24.04 on this laptop; Windows support dropped). Rows below that mention Windows, Smart App Control, Git Bash or `.ps1` scripts describe how things were decided, and are superseded where the "Platform" row says so.
+- **Update 2026-12-04: the Linux port is done.** See [docs/linux-port-report.md](../docs/linux-port-report.md). The Linux eval rule (L8) failed on the first run (multi 70%) and passed on the re-run with `--repeat-penalty 1.05`, which the owner kept. The new Phase 3 baseline is `linux-final-b` (97.5%, web 80%), not `phase2-final-b`.
+- **Phase 3 can start after Phase 2 sign-off and the merge of `linux-port` into `main`.**
+- **Git (decision D1, 2026-12-04):** allowed on the branch `linux-port`. One commit per task; push at the end of each day. The intern never merges into `main` and never force-pushes; the owner merges after sign-off.
 
 ### Decisions already made
 | Topic | Decision | Why |
@@ -28,6 +30,8 @@ Build a local, Claude-Code-like agentic CLI that runs entirely on this laptop (W
 | Shell for `run_command` | **Git Bash** (`C:\Program Files\Git\bin\bash.exe`), falling back to PowerShell with a notice if it's missing | Phase 2 eval: the pass rates were within 10 points (82.5% vs 81.2%), and bash had 82% fewer failed tool calls (0.10 vs 0.55 per run). That met the pre-agreed rule. The model writes bash naturally. |
 | Platform (2026-12-03) | **Linux only, native or WSL2.** occ and llama-server run on the same Linux machine; `run_command` is bash only (PowerShell backend removed); the server starts with `scripts/start_server.sh`; the API key lives in `~/.occ/api_key` and goes to the server as `--api-key-file`. | Owner's decision: Windows is off the roadmap. Supersedes the Windows parts of "Where the server runs", "Native code" (kept only as "prefer pure Python") and "Shell for `run_command`" (bash stays; Git Bash and the PowerShell fallback are gone). Details: [linux-port.md](linux-port.md). |
 | Skills format | **Claude-Code-compatible `SKILL.md`** (YAML frontmatter with `name` and `description`, then a body) | MiniCPM already publishes agent skills in this format, so they work as test fixtures. |
+
+> **Note, 2026-12-03: superseded.** occ and the model server now both run in WSL2 (Ubuntu-24.04), so the question below is answered: WSL is the platform. The SGLang benchmark stays an optional Phase 5 experiment.
 
 **About WSL (you offered to install it):** it isn't needed for P1 or P2, and it doesn't solve the precision problem, because WSL sees the same 4 GB of VRAM.
 
@@ -60,10 +64,10 @@ The model client only talks to an **OpenAI-compatible endpoint**. Switching to F
 └──────────────────────────────────────────┘
 ```
 
-### Package layout (`d:\open-claude-code`)
+### Package layout (`~/open-claude-code`, WSL2 Ubuntu-24.04)
 ```
 pyproject.toml                 # entry point: `occ = occ.cli:app`
-scripts/start_server.ps1       # launches llama-server with tuned flags
+scripts/start_server.sh        # launches llama-server with tuned flags (--api-key-file ~/.occ/api_key)
 occ/
   cli.py                       # Typer: `occ`, `occ -p "..."`, `occ -c`, `occ -r [id]`, `occ sessions`
   config.py                    # ~/.occ/config.toml + ./.occ/config.toml (server url, sampling, ctx, permissions)
@@ -76,10 +80,10 @@ occ/
   agent/context.py             # token budgeting, tool-output truncation, conversation compaction
   tools/base.py                # Tool protocol: name, description, pydantic args model, needs_permission, run()
   tools/registry.py
-  tools/shell.py               # `run_command` tool: PowerShell backend, timeout + process-tree kill, output cap, cwd tracking
-  tools/shell_bash.py          # Git Bash backend (Phase 2 experiment)
-  tools/cmdparse.py            # lists command names in a compound command (PowerShell AST) for permissions
-  tools/web.py                 # web_search (ddgs) and web_fetch (httpx + trafilatura; blocks private/loopback addresses)
+  tools/shell.py               # the bash backend, timeout, output cap, cwd tracking
+  tools/proctree.py            # process-group kill for timeouts, Ctrl+C and exit
+  tools/cmdparse.py            # lists the command names in a compound bash command (bashlex)
+  tools/web.py                 # web_search (via ddg.py) and web_fetch (httpx + BeautifulSoup + markdownify; blocks private/loopback addresses)
   tools/files.py               # read_file, write_file, edit_file (exact-string replace; read-before-write; keeps CRLF), glob, grep
   audit.py                     # one JSON line per tool call → ~/.occ/logs/tools.jsonl
   tools/ddg.py                 # pure-Python DuckDuckGo HTML results client (used by web_search)
@@ -94,10 +98,7 @@ tests/
 ```
 Dependencies: `typer rich prompt_toolkit httpx pydantic beautifulsoup4 markdownify bashlex pyyaml`; for development, `pytest respx ruff`. All are pure Python, except `pydantic-core`, which loads under Smart App Control, and PyYAML's optional speed-up, which falls back to pure Python. A load test guards this. Token counts come from the server's `usage` field and `/tokenize` endpoint, so no local tokenizer is needed.
 
-**Setup prerequisites on Windows** (found in Phase 0):
-- the Visual C++ 2015–2022 x64 Redistributable;
-- the llama.cpp CUDA zip **and** its `cudart` zip, extracted into the same folder;
-- `HF_HUB_DISABLE_XET=1` if model downloads stall.
+**Setup:** see [docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md) for occ and [docs/MODEL-SERVING.md](../docs/MODEL-SERVING.md) for the model server. The Windows prerequisites from Phase 0 no longer apply.
 
 ### The agentic loop (`agent/loop.py`)
 1. Build the messages: system prompt, then the session history, then the new user message.
@@ -258,7 +259,7 @@ Dependencies: `typer rich prompt_toolkit httpx pydantic beautifulsoup4 markdowni
     - every action that changes something still needs approval, and `.occ` changes always ask;
     - `web_fetch` blocks internal addresses.
   - A residual risk remains: with no approval needed for `web_search`, the model could put private text into a search query.
-- **Windows Smart App Control blocks native code.** Mitigations: no native-code dependencies (guarded by a load test), `python -m occ` instead of the `.exe` launchers, and a clear message when a block happens. **Update 2026-12-02:** Smart App Control began blocking the unsigned Windows llama.cpp build (`llama-server.exe`), so the model server was moved into WSL2 and the Windows build is no longer used ([issue](../content/issues/2026-12-02-smart-app-control-blocks-llama-server.md)).
+- **Windows Smart App Control blocks native code** (historical: occ no longer runs on Windows). Mitigations were: no native-code dependencies (guarded by a load test), `python -m occ` instead of the `.exe` launchers, and a clear message when a block happens. **Update 2026-12-02:** Smart App Control began blocking the unsigned Windows llama.cpp build (`llama-server.exe`), so the model server was moved into WSL2 and the Windows build is no longer used ([issue](../content/issues/2026-12-02-smart-app-control-blocks-llama-server.md)).
 - **The shell reaching local services** (Phase 2: `curl` to the model server after `web_fetch` refused). Mitigations: a risky-command warning that always asks, a system-prompt rule against working around refusals, and `OCC_API_KEY` on the server.
 - **Untrusted project skills.** A downloaded project's `.occ/skills` could carry harmful instructions or scripts. Mitigations: trust is asked before loading and is invalidated by any file change; scripts still go through `run_command` permissions; the model can't write to `.occ` without a warning.
 - **The model overwriting or damaging files.** Mitigations: read-before-write with a check that the file hasn't changed, diffs in the permission prompt, and project containment.
@@ -266,5 +267,5 @@ Dependencies: `typer rich prompt_toolkit httpx pydantic beautifulsoup4 markdowni
 - **4 GB of VRAM limits context and headroom.** About 0.8 GB is free at row B2, and other GPU apps can push it over. Mitigations:
   - the 8-bit KV cache for 32K, truncated tool output, and automatic compaction;
   - a free-VRAM warning when the server starts.
-- **Running PowerShell commands is risky.** Mitigations: a permission prompt by default, timeouts with process-tree kill, and an output cap.
-- **llama-server's defaults are open.** It runs with no API key, CORS open to all origins, and the web UI on. Mitigations: bind to `127.0.0.1`, add `--no-webui`, and read `--api-key` from an environment variable (Phase 1).
+- **Running shell commands is risky.** Mitigations: a permission prompt by default, timeouts with process-tree kill, and an output cap.
+- **llama-server's defaults are open.** It runs with no API key, CORS open to all origins, and the web UI on. Mitigations: bind to `127.0.0.1`, add `--no-webui`, and give the key by file: `--api-key-file ~/.occ/api_key` (the key never appears on a command line; see [linux-port.md](linux-port.md)).
