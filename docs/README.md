@@ -62,6 +62,7 @@ the phase reports below → [plans/high-level-plan.md](../plans/high-level-plan.
 | [phase0-findings.md](phase0-findings.md) | 0: model serving spike, benchmarks, tool-call and thinking behaviour |
 | [phase1-report.md](phase1-report.md) | 1: core agent, streaming evidence, the thinking experiment, demos |
 | [phase2-report.md](phase2-report.md) | 2: file/web tools, eval suite, shell decision, close-out |
+| [linux-port-report.md](linux-port-report.md) | Linux port: what changed, the L8 eval (two runs), the new baseline `linux-final-b`, keyboard checks, turn time, known limits |
 | [phase2-keyboard-demos.md](phase2-keyboard-demos.md) | 2: the step-by-step keyboard demo script |
 
 ## Keeping the docs true
