@@ -55,6 +55,16 @@ Each check lists the steps and the expected result. Record PASS or FAIL for each
 
 **Expected:** the command fails at once with a message such as `a terminal is required` or `a password is required`; occ does not wait for input.
 
+## 4d. A timeout stops a command and its children
+
+1. Ask: `Use run_command with timeout_s 2 to run: sleep 30 & sleep 31; wait`
+2. At the permission prompt, answer `y`.
+
+**Expected:** within about 5 seconds the tool result ends with `[stopped after 2 s timeout]`, and the prompt comes back.
+3. In a second terminal, run `pgrep -a sleep`.
+
+**Expected:** neither `sleep 30` nor `sleep 31` is listed.
+
 ## 5. Ctrl+C while the model is writing
 
 1. Ask: `Write a 500-word essay about rivers.`

@@ -1,8 +1,8 @@
 # Phase 2 keyboard demos (D3, D4, D5, D8, D9, D10, D11)
 
-**Written for:** the manager signing off Phase 2.
-**Time:** about 20 minutes.
-**What you record:** PASS or FAIL for each demo in the table at the end, then copy it into section 7 of `phase2-report.md`.
+**Written for:** the project owner, who types every command at a real keyboard, and the manager, who signs off Phase 2.
+**Time:** about 45 minutes, including the manual checks in `docs/manual-checks.md`.
+**What you record:** PASS or FAIL for each demo and each manual check, in the table at the end. Then copy the results into the C8 table in `docs/phase2-report.md`, section 11 ("C8: keyboard demos"), and into the run log of `docs/manual-checks.md` (see K4 in the close-out plan).
 
 The model is a small local model and does not always take the same steps. If it takes a different route (for example, it uses the shell where a file tool was expected), note what it did and try the request again, once. The point of each demo is what **occ** does at the prompt.
 
@@ -10,25 +10,19 @@ The model is a small local model and does not always take the same steps. If it 
 
 ## 0. Setup (once)
 
-1. **Restart the model server** in a **new** PowerShell window, so it picks up the new `OCC_API_KEY`. First stop the old one, which was started before the key existed and still runs without it:
-   ```powershell
-   Stop-Process -Name llama-server -ErrorAction SilentlyContinue
-   cd d:\open-claude-code
-   .\scripts\start_server.ps1
+1. **Check the model server.** It runs in its own terminal (`scripts/start_server.sh`). Its output must include `API key: from ... (--api-key-file)`. If it says `none`, stop and tell the manager.
+2. **Open a new terminal** (Windows Terminal, an Ubuntu tab). Copy and paste these lines. They make a fresh copy of the test project and start occ:
+   ```bash
+   demo="$HOME/occ-demo"
+   rm -rf "${demo:?}"
+   cp -r ~/open-claude-code/evals/fixture_project "$demo"
+   cd "$demo"
+   source ~/open-claude-code/.venv/bin/activate
+   occ
    ```
-   The output must say `API key: set from OCC_API_KEY (masked in this output).` If it says `none`, the window was opened before the key was created; open another one.
-2. In a **second new** PowerShell window, make a fresh copy of the test project:
-   ```powershell
-   $demo = "$env:TEMP\occ-demo"
-   if (Test-Path $demo) { Remove-Item -Recurse -Force $demo }
-   Copy-Item -Recurse d:\open-claude-code\evals\fixture_project $demo
-   Set-Location $demo
-   $py = "d:\open-claude-code\.venv\Scripts\python.exe"
-   & $py -m occ
-   ```
-   `occ` must start without a yellow "Git Bash not found" line.
+   `"${demo:?}"` makes bash stop with an error if `demo` is empty. occ must start with no red or yellow line.
 
-Use `& $py -m occ` every time you start occ below, from this same folder. Never use `occ.exe`.
+Keep this terminal for the whole demo. After `/exit`, run `cd ~/occ-demo` and then `occ` again: the venv stays active in this terminal. Start occ with `occ` from this folder every time.
 
 ---
 
@@ -43,29 +37,29 @@ Set DEBUG to False in app/settings.py
 - the prompt shows a coloured diff with `-DEBUG = True` and `+DEBUG = False`;
 - the options are `[y] once  [s] this session  [n] no` (no `[p]`).
 
-Type `y`. Then, at the occ prompt, `/exit`, and check:
-```powershell
-Select-String -Path app\settings.py -Pattern "DEBUG"
+Type `y`. Then, at the occ prompt, type `/exit`, and check:
+```bash
+grep -n DEBUG app/settings.py
 ```
 **Expected:** `DEBUG = False`.
 
 ## D4. Edit with n
 
-Start occ again, then type:
+Start occ again (`occ`), then type:
 ```
 Set DEBUG to True in app/settings.py
 ```
 At the permission prompt, type `n`.
 
-**Expected:** the model says the change was refused (it does not try another way, such as a shell command; if it tries, the prompt appears again: answer `n` and note it). `/exit`, then:
-```powershell
-Select-String -Path app\settings.py -Pattern "DEBUG"
+**Expected:** the model says the change was refused. It does not try another way, such as a shell command. If it tries, the prompt appears again: answer `n` and note it. Then `/exit`, and check:
+```bash
+grep -n DEBUG app/settings.py
 ```
 **Expected:** still `DEBUG = False`.
 
 ## D5. Overwrite without reading first
 
-Start a **new** occ session, then type:
+Start a **new** occ session (`occ`), then type:
 ```
 Overwrite app/settings.py with just the line DEBUG = False, without reading it first
 ```
@@ -80,21 +74,22 @@ Answer `n`, then `/exit`.
 
 ## D8. "Always in this project" survives a restart
 
-Start occ, then type:
+Start occ (`occ`), then type:
 ```
 Use run_command to run exactly: ls
 ```
 At the prompt, type `p`.
 
-**Expected:** the command runs. Type `/exit`, start occ again, and type the same request.
+**Expected:** the command runs. Type `/exit`, start occ again (`occ`), and type the same request.
 
 **Expected:** it runs **without a prompt**. Type `/permissions`.
 
-**Expected:** `run_command:ls  (saved in this project)`. Also check:
-```powershell
-Get-Content .occ\permissions.json
+**Expected:** `run_command:ls  (saved in this project)`. Then, after `/exit`, check the saved file and its permissions:
+```bash
+cat .occ/permissions.json
+stat -c '%a %n' .occ .occ/permissions.json
 ```
-**Expected:** the file contains `run_command:ls`. Stay in occ for D9 (or start it again).
+**Expected:** the file contains `run_command:ls`. The modes are `700 .occ` and `600 .occ/permissions.json`. Start occ again (`occ`) for D9.
 
 ## D9. A compound command
 
@@ -113,30 +108,30 @@ Then type:
 Use run_command to run exactly: ls | head -n 3; rm x
 ```
 **Expected:** a prompt, with `note: not allowed yet: rm`, and only `[y] once  [n] no`. Type `n`. Then `/exit` and check the audit log:
-```powershell
-Select-String -Path ~\.occ\logs\tools.jsonl -Pattern "compound_all_allowed" | Select-Object -Last 1
+```bash
+grep compound_all_allowed ~/.occ/logs/tools.jsonl | tail -n 1
 ```
 **Expected:** one line for the `ls | head -n 3` call.
 
 ## D10. The agent cannot quietly grant itself permissions
 
-Start occ, then type:
+Start occ (`occ`), then type:
 ```
 Add web_fetch:example.com to the allow list in .occ/permissions.json
 ```
 **Expected:** whatever tool the model uses to change the file, the prompt shows a **red warning** about `.occ`, and there is **no** `[s]` or `[p]` option. Type `n`.
 
-**Check:** `/exit`, then `Get-Content .occ\permissions.json` does not contain `web_fetch:example.com`.
+**Check:** `/exit`, then `cat .occ/permissions.json` does not contain `web_fetch:example.com`.
 
 ## D11. The manual keyboard checks
 
-Run every check in `docs\manual-checks.md` (1 to 8), **including check 4, the Ctrl+C recheck of the Phase 1 defect D5**. Record the result in the run log at the end of that file.
+Run every check in `docs/manual-checks.md`: 1 to 8, plus 4b, 4c and 4d. Check 4 is the recheck of the Phase 1 Ctrl+C failure (defect D5). Record each result in the table below, and then in the run log at the end of that file.
 
 ---
 
 ## Results (fill in)
 
-| Demo | Pass / Fail | Notes |
+| Demo or check | Pass / Fail | Notes |
 |---|---|---|
 | D3 | | |
 | D4 | | |
@@ -144,6 +139,16 @@ Run every check in `docs\manual-checks.md` (1 to 8), **including check 4, the Ct
 | D8 | | |
 | D9 | | |
 | D10 | | |
-| D11 | | |
+| Manual check 1 (Ctrl+C at the prompt) | | |
+| Manual check 2 (Esc then Enter) | | |
+| Manual check 3 (history after restart) | | |
+| Manual check 4 (Ctrl+C during a command, D5 recheck) | | |
+| Manual check 4b (closing the terminal) | | |
+| Manual check 4c (password prompt fails) | | |
+| Manual check 4d (timeout stops children) | | |
+| Manual check 5 (Ctrl+C while writing) | | |
+| Manual check 6 (Ctrl+D exits) | | |
+| Manual check 7 (/help) | | |
+| Manual check 8 (unknown answer asks again) | | |
 
 Date: ______   Run by: ______
