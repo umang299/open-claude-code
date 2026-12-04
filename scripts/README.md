@@ -42,7 +42,7 @@ scripts/start_server.sh --new-key                           # create ~/.occ/api_
 | `--new-key` | | write a new random key to `~/.occ/api_key` (or `$OCC_API_KEY_FILE`) and exit |
 | `--dry-run` | off | run every check and print the command, but do not start |
 
-Always added: `--host 127.0.0.1 --jinja -fa on --temp 1.0 --top-p 0.95 --min-p 0.0 --no-webui`.
+Always added: `--host 127.0.0.1 --jinja -fa on --temp 1.0 --top-p 0.95 --min-p 0.0 --repeat-penalty 1.05 --no-webui`.
 Each flag's reason is in [MODEL-SERVING.md §3](../docs/MODEL-SERVING.md#3-the-server-command-flag-by-flag).
 
 **The API key is never on a command line**, because any local process (including a command the

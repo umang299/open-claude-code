@@ -5,7 +5,7 @@
 #   --host 127.0.0.1    the server is never reachable from the network
 #   --jinja             use the chat template stored in the GGUF (needed for tool calling)
 #   -fa on              flash attention
-#   --temp 1.0 --top-p 0.95 --min-p 0.0
+#   --temp 1.0 --top-p 0.95 --min-p 0.0 --repeat-penalty 1.05
 #                       --min-p 0.0 is required: llama.cpp's default of 0.05 makes this model
 #                       repeat itself (MiniCPM docs)
 #   -np 1, --no-webui (unless --webui), -lv 4
@@ -159,7 +159,7 @@ args=(
     -fa on
     -np "$PARALLEL"
     -lv "$LOG_VERBOSITY"
-    --temp 1.0 --top-p 0.95 --min-p 0.0
+    --temp 1.0 --top-p 0.95 --min-p 0.0 --repeat-penalty 1.05
 )
 [[ $WEBUI -eq 1 ]] || args+=(--no-webui)
 

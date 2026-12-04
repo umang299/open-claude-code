@@ -98,7 +98,7 @@ for a quantized V cache. → [FlashAttention paper](https://arxiv.org/abs/2205.1
 ```
 /home/<you>/llama.cpp/build/bin/llama-server -m <repo>/.local/models/MiniCPM5-2B-Q8_0.gguf
   --host 127.0.0.1 --port 8080 -c 16384 -ngl 99 -ctk f16 -ctv f16 -a MiniCPM5-2B --jinja -fa on
-  -np 1 -lv 4 --temp 1.0 --top-p 0.95 --min-p 0.0 --no-webui [--api-key-file <file>]
+  -np 1 -lv 4 --temp 1.0 --top-p 0.95 --min-p 0.0 --repeat-penalty 1.05 --no-webui [--api-key-file <file>]
 ```
 
 | Flag | Value | Why |
@@ -115,6 +115,7 @@ for a quantized V cache. → [FlashAttention paper](https://arxiv.org/abs/2205.1
 | `-lv 4` | log verbosity | Shows the layer-offload and buffer lines; the benchmarks read them. |
 | `--temp 1.0 --top-p 0.95` | sampling | MiniCPM's recommendation. occ also sends these per request. |
 | `--min-p 0.0` | **required** | llama.cpp's default 0.05 makes this model repeat itself (MiniCPM docs). |
+| `--repeat-penalty 1.05` | repetition penalty | Set by the project on 2026-12-05 (owner's request). occ does not send it per request, so the server default applies. Not in the earlier runs. |
 | `-np 1` | one slot | A single-user CLI; slightly less VRAM than the default 4 slots. |
 | `--no-webui` | off | The built-in web UI is not needed and widens the surface. `--webui` turns it on. |
 | `--api-key-file` | `~/.occ/api_key`, or `OCC_API_KEY` through a pipe | Only if a key exists; then everything except `/health` needs it. Never `--api-key`: command lines are visible to every local process. |
