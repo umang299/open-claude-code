@@ -9,7 +9,7 @@ close-out tasks K0–K11 in [plans/pre-phase-3-closeout.md](../plans/pre-phase-3
 
 - **The port is done.** occ and llama-server run on Linux (WSL2 Ubuntu-24.04). Windows support is removed, not kept in parallel.
 - **The eval rule (L8):** the first run, `linux-bash-think` at `03da92e`, scored 93.8% and **failed** the multi rule (multi 70%). After the owner set `--repeat-penalty 1.05` on the server, the same suite scored 97.5% and **passed** the rule (`linux-bash-think-rp105`, at `dbf6112`). The owner decided the penalty stays.
-- **Keyboard checks:** the owner reports PASS for every manual check and demo except **D4, which is open** (see §9).
+- **Keyboard checks:** the owner reports PASS for every manual check and demo. D4 failed on its first run and was re-run by the owner, who reports it done (see §9).
 - **New baseline for Phase 3:** `linux-final-b` at `a1d0416`: 97.5% overall. The web category is 80% because W1 answered from memory in 2 of 5 runs (known issue, §8).
 
 ## 2. The starting point (L0)
@@ -160,7 +160,7 @@ Run on 2026-12-04 at the owner's keyboard, with the demo script in [docs/phase2-
 - **PASS (owner report):** manual checks 1, 2, 3, 4 (Ctrl+C during a command, the D5 recheck), 4b, 4c, 4d, 5, 6, 7, 8; demos D3, D10.
 - **PASS (seen in the transcript):** D8 (`.occ/permissions.json` holds `run_command:ls`; modes `700 .occ` and `600 .occ/permissions.json`); D9 (compound commands behaved as specified, and `rm` was refused).
 - **D5, PASS with a route note:** the write without a read was refused before any prompt. The model then switched to `run_command`, so the diff prompt for the write was not shown.
-- **D4, OPEN:** the owner reported PASS, but a later `grep` showed `DEBUG = True`, where the refused change should have left `DEBUG = False`. This must be re-checked before sign-off. It is not recorded as a pass.
+- **D4, FAIL on the first run, re-run reported done:** after the owner answered `n`, the file read `DEBUG = True`, written at 19:51, where the refused change should have left `DEBUG = False`. The owner's first report said PASS. The owner later re-ran it and reports done: the file reads `DEBUG = False`, written at 20:08. What was typed at 20:08 is not confirmed, so the re-run is owner-reported. The FAIL stays on record.
 
 ## 10. Turn time
 
@@ -205,4 +205,4 @@ What the data says:
 - Failing eval runs are documented from audit lines, because the runner saves no transcripts.
 - The eval was run as two separate runs (D2), and the second one used a changed sampling setting (`--repeat-penalty 1.05`), by the owner's decision. The comparison is therefore not like for like with the first run.
 - The new baseline is `linux-final-b` (D3).
-- The keyboard session's D4 check is open (§9).
+- The keyboard session's D4 check failed on its first run and was re-run by the owner (§9).

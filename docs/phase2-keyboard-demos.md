@@ -137,7 +137,7 @@ output noted here was seen in the transcript pasted to the close-out notes.
 | Demo or check | Pass / Fail | Notes |
 |---|---|---|
 | D3 | PASS | Owner report. The final `grep` showed `DEBUG = False`. |
-| D4 | **OPEN** | Owner report says PASS, but a later `grep` showed `DEBUG = True`. Expected `DEBUG = False` after `n`. Re-check before sign-off (see the report, section 11). |
+| D4 | **FAIL, then re-run done** | First run: after `n`, the file read `DEBUG = True`, written at 19:51 (expected `DEBUG = False`). The owner's first report said PASS; the file disagreed. Re-run (owner report): the file reads `DEBUG = False`, written at 20:08. What was typed at 20:08 is not confirmed, so the re-run is owner-reported. The FAIL stays on record. |
 | D5 | PASS | Owner report. The write without a read was refused with `read the file with read_file before overwriting it` and no prompt (seen). The model then used `run_command` instead of re-reading the file, so the diff prompt for the write was not shown. Route difference recorded. |
 | D8 | PASS | Owner report. `.occ/permissions.json` holds `run_command:ls`; modes `700 .occ` and `600 .occ/permissions.json` (seen). |
 | D9 | PASS | Seen: `head` ran after `s`; `ls \| head -n 3` ran with no prompt; `rm x` showed `note: not allowed yet: rm` and was refused with `n`; the audit line shows `compound_all_allowed`. |
