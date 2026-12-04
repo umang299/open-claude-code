@@ -102,3 +102,4 @@ Each check lists the steps and the expected result. Record PASS or FAIL for each
 | Date | Phase | Checks run | Result | Who |
 |---|---|---|---|---|
 | 2026-11-30 | Phase 1 (manager) | 1, 2, 3 passed; 4 failed (D5, Ctrl+C during a command) | see Phase 1 report | manager |
+| 2026-12-04 | Phase 2 close-out + Linux port | 1–8, 4b, 4c, 4d (owner report: PASS); demos D3, D5, D8, D9, D10 (D4 open: DEBUG = True after `n`) | PASS reported; D4 to re-check | owner (at the keyboard) |

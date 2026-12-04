@@ -129,26 +129,29 @@ Run every check in `docs/manual-checks.md`: 1 to 8, plus 4b, 4c and 4d. Check 4 
 
 ---
 
-## Results (fill in)
+## Results
+
+Recorded 2026-12-04 from the owner's keyboard session. "Owner report" means the owner said PASS; the
+output noted here was seen in the transcript pasted to the close-out notes.
 
 | Demo or check | Pass / Fail | Notes |
 |---|---|---|
-| D3 | | |
-| D4 | | |
-| D5 | | |
-| D8 | | |
-| D9 | | |
-| D10 | | |
-| Manual check 1 (Ctrl+C at the prompt) | | |
-| Manual check 2 (Esc then Enter) | | |
-| Manual check 3 (history after restart) | | |
-| Manual check 4 (Ctrl+C during a command, D5 recheck) | | |
-| Manual check 4b (closing the terminal) | | |
-| Manual check 4c (password prompt fails) | | |
-| Manual check 4d (timeout stops children) | | |
-| Manual check 5 (Ctrl+C while writing) | | |
-| Manual check 6 (Ctrl+D exits) | | |
-| Manual check 7 (/help) | | |
-| Manual check 8 (unknown answer asks again) | | |
+| D3 | PASS | Owner report. The final `grep` showed `DEBUG = False`. |
+| D4 | **OPEN** | Owner report says PASS, but a later `grep` showed `DEBUG = True`. Expected `DEBUG = False` after `n`. Re-check before sign-off (see the report, section 11). |
+| D5 | PASS | Owner report. The write without a read was refused with `read the file with read_file before overwriting it` and no prompt (seen). The model then used `run_command` instead of re-reading the file, so the diff prompt for the write was not shown. Route difference recorded. |
+| D8 | PASS | Owner report. `.occ/permissions.json` holds `run_command:ls`; modes `700 .occ` and `600 .occ/permissions.json` (seen). |
+| D9 | PASS | Seen: `head` ran after `s`; `ls \| head -n 3` ran with no prompt; `rm x` showed `note: not allowed yet: rm` and was refused with `n`; the audit line shows `compound_all_allowed`. |
+| D10 | PASS | Owner report. |
+| Manual check 1 (Ctrl+C at the prompt) | PASS | Owner report. |
+| Manual check 2 (Esc then Enter) | PASS | Owner report. |
+| Manual check 3 (history after restart) | PASS | Owner report. |
+| Manual check 4 (Ctrl+C during a command, D5 recheck) | PASS | Owner report. |
+| Manual check 4b (closing the terminal) | PASS | Owner report. |
+| Manual check 4c (password prompt fails) | PASS | Owner report. |
+| Manual check 4d (timeout stops children) | PASS | Owner report. |
+| Manual check 5 (Ctrl+C while writing) | PASS | Owner report. |
+| Manual check 6 (Ctrl+D exits) | PASS | Owner report. |
+| Manual check 7 (/help) | PASS | Owner report. |
+| Manual check 8 (unknown answer asks again) | PASS | Owner report. |
 
-Date: ______   Run by: ______
+Date: 2026-12-04   Run by: owner (at the keyboard); notes by Claude Code

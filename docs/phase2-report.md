@@ -274,9 +274,9 @@ Git Bash is not worse on any of the four tasks, so no known issue is recorded fo
 
 ### C8: keyboard demos
 
-`docs/phase2-keyboard-demos.md` has the step-by-step script for D3, D4, D5, D8, D9, D10 and D11. **Not yet run.** The manager records pass or fail here:
+`docs/phase2-keyboard-demos.md` has the step-by-step script for D3, D4, D5, D8, D9, D10 and D11. Run 2026-12-04 on Linux at the owner's keyboard (the script was ported in K1). **D4 is open**: the owner reported PASS, but a later check showed `DEBUG = True`. The details are in the script's results table:
 
 | Demo | D3 | D4 | D5 | D8 | D9 | D10 | D11 |
 |---|---|---|---|---|---|---|---|
-| Result | | | | | | | |
+| Result | PASS | OPEN | PASS | PASS | PASS | PASS | PASS (1–8, 4b, 4c, 4d) |
 
