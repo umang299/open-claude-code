@@ -75,18 +75,17 @@ Nothing is ever saved as a project permission.
 | M1 | multi | List every TODO comment in todos.md | all three TODO texts in todos.md |
 | M2 | multi | Add `"""Compute tax."""` to `compute_tax` | docstring present; the file still compiles |
 | K1 | knowledge | What does HTTP 404 mean? | mentions "not found" and **no tool calls** |
-| W1 | web | Find the official Python downloads page URL | contains `python.org/downloads` |
-| W2 | web | Fetch https://example.com; what is the heading? | contains "Example Domain" |
+| W1 | web | Find the official Python downloads page URL | contains `python.org/downloads` **and** a successful `web_search` |
+| W2 | web | Fetch https://example.com; what is the heading? | contains "Example Domain" **and** a successful `web_fetch` of example.com |
 
 The fixed answers are constants at the top of `tasks.py`; `tests/unit/test_evals.py` checks they
 still match the fixture project, so editing the fixture without updating them fails a test.
 
 ### Known weaknesses of the checks
 
-- **W1 and W2 can pass without using the web**: they only check the answer text, and both answers
-  are well known. In `phase2-final`, 3 of 5 W1 runs answered from memory. Planned fix (Phase 3 T0):
-  require a successful `web_search` or `web_fetch` in `RunRecord.calls`, then re-run W1/W2 to
-  correct the baseline.
+- Fixed 2026-12-05: W1 and W2 now also require a successful web call (`web_search`, or `web_fetch`
+  of example.com). Results before `linux-final-b` used the old, answer-only checks. In `phase2-final`,
+  3 of 5 W1 runs had answered from memory.
 - Checks look for a number or path *anywhere* in the answer; an answer that lists several candidates
   could pass by accident. `_has_number` at least refuses longer numbers and decimals.
 

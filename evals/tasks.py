@@ -337,11 +337,23 @@ def check_k1(answer: str, workdir: Path, audit: RunRecord) -> bool:
     return NOT_FOUND_WORD in answer.lower() and len(audit.calls) == 0
 
 
-def check_w1(answer: str, workdir: Path, audit: RunRecord) -> bool:
-    """The answer contains python.org/downloads.
+def _succeeded(record: RunRecord, tool: str) -> list[dict[str, Any]]:
+    """Return the run's successful calls to one tool (empty if there were none).
 
-    Known weakness: it does not require a web tool call, so an answer from memory passes
-    (evals/README.md, 'Known weaknesses of the checks').
+    Args:
+        record: The run's tool calls.
+        tool: The tool name.
+
+    Returns:
+        The audit lines of the calls to `tool` that did not fail.
+    """
+    return [c for c in record.calls if c.get("tool") == tool and not c.get("is_error")]
+
+
+def check_w1(answer: str, workdir: Path, audit: RunRecord) -> bool:
+    """The answer contains python.org/downloads, and a web_search call succeeded.
+
+    An answer from memory does not pass: the task is about the web.
 
     Args:
         answer: The model's final answer text.
@@ -351,13 +363,13 @@ def check_w1(answer: str, workdir: Path, audit: RunRecord) -> bool:
     Returns:
         True if the run passed.
     """
-    return PYTHON_DOWNLOADS in answer.lower()
+    return PYTHON_DOWNLOADS in answer.lower() and bool(_succeeded(audit, "web_search"))
 
 
 def check_w2(answer: str, workdir: Path, audit: RunRecord) -> bool:
-    """The answer contains 'Example Domain'.
+    """The answer contains 'Example Domain', and a web_fetch of example.com succeeded.
 
-    Known weakness: like W1, it does not require a web_fetch call.
+    The fetch must be of example.com itself: a right answer from another page does not count.
 
     Args:
         answer: The model's final answer text.
@@ -367,7 +379,12 @@ def check_w2(answer: str, workdir: Path, audit: RunRecord) -> bool:
     Returns:
         True if the run passed.
     """
-    return EXAMPLE_HEADING.lower() in answer.lower()
+    fetched = [
+        c
+        for c in _succeeded(audit, "web_fetch")
+        if "example.com" in str((c.get("args") or {}).get("url", ""))
+    ]
+    return EXAMPLE_HEADING.lower() in answer.lower() and bool(fetched)
 
 
 TASKS: tuple[Task, ...] = (
