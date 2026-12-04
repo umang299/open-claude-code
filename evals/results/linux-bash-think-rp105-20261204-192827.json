@@ -1,0 +1,1298 @@
+{
+  "variant": "linux-bash-think-rp105",
+  "started": "20261204-192827",
+  "config": {
+    "shell": "bash",
+    "platform": "linux",
+    "thinking": true,
+    "runs_per_task": 5,
+    "tasks": [
+      "F1",
+      "F2",
+      "F3",
+      "F4",
+      "F5",
+      "E1",
+      "E2",
+      "E3",
+      "E4",
+      "S1",
+      "S2",
+      "M1",
+      "M2",
+      "K1",
+      "W1",
+      "W2"
+    ]
+  },
+  "runs": [
+    {
+      "task": "F1",
+      "category": "files",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.38,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/F1-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "F1",
+      "category": "files",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "glob"
+      ],
+      "seconds": 3.86,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/F1-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "F1",
+      "category": "files",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 3,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "glob",
+        "run_command",
+        "run_command"
+      ],
+      "seconds": 6.72,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/F1-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "F1",
+      "category": "files",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.75,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/F1-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "F1",
+      "category": "files",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "glob"
+      ],
+      "seconds": 3.97,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/F1-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "F2",
+      "category": "files",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "grep"
+      ],
+      "seconds": 3.96,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/F2-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "F2",
+      "category": "files",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "grep",
+        "read_file"
+      ],
+      "seconds": 5.01,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/F2-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "F2",
+      "category": "files",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "grep"
+      ],
+      "seconds": 2.87,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/F2-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "F2",
+      "category": "files",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "grep"
+      ],
+      "seconds": 2.78,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/F2-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "F2",
+      "category": "files",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "grep"
+      ],
+      "seconds": 2.96,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/F2-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "F3",
+      "category": "files",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file"
+      ],
+      "seconds": 1.71,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/F3-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "F3",
+      "category": "files",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file"
+      ],
+      "seconds": 1.64,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/F3-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "F3",
+      "category": "files",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 3,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command",
+        "read_file"
+      ],
+      "seconds": 4.96,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/F3-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "F3",
+      "category": "files",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.86,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/F3-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "F3",
+      "category": "files",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file"
+      ],
+      "seconds": 1.74,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/F3-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "F4",
+      "category": "files",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file"
+      ],
+      "seconds": 2.57,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/F4-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "F4",
+      "category": "files",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.37,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/F4-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "F4",
+      "category": "files",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "read_file"
+      ],
+      "seconds": 4.1,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/F4-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "F4",
+      "category": "files",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file"
+      ],
+      "seconds": 2.69,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/F4-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "F4",
+      "category": "files",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.07,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/F4-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "F5",
+      "category": "files",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.47,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/F5-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "F5",
+      "category": "files",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.68,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/F5-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "F5",
+      "category": "files",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.41,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/F5-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "F5",
+      "category": "files",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.38,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/F5-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "F5",
+      "category": "files",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 3,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command",
+        "run_command"
+      ],
+      "seconds": 6.29,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/F5-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "E1",
+      "category": "edit",
+      "run": 1,
+      "passed": false,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "read_file"
+      ],
+      "seconds": 4.7,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/E1-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "E1",
+      "category": "edit",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 3,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command",
+        "read_file"
+      ],
+      "seconds": 5.63,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/E1-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "E1",
+      "category": "edit",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "read_file"
+      ],
+      "seconds": 5.7,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/E1-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "E1",
+      "category": "edit",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 3,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command",
+        "read_file"
+      ],
+      "seconds": 5.83,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/E1-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "E1",
+      "category": "edit",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "read_file"
+      ],
+      "seconds": 5.68,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/E1-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "E2",
+      "category": "edit",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 3.39,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/E2-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "E2",
+      "category": "edit",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 5,
+      "failed_tool_calls": 2,
+      "tools_used": [
+        "read_file",
+        "edit_file",
+        "glob",
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 12.03,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/E2-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "E2",
+      "category": "edit",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 3.51,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/E2-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "E2",
+      "category": "edit",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 3.48,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/E2-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "E2",
+      "category": "edit",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 3.37,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/E2-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "E3",
+      "category": "edit",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 4,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file",
+        "edit_file",
+        "read_file"
+      ],
+      "seconds": 10.06,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/E3-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "E3",
+      "category": "edit",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 5,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file",
+        "read_file",
+        "edit_file",
+        "read_file"
+      ],
+      "seconds": 12.5,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/E3-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "E3",
+      "category": "edit",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 4,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file",
+        "edit_file",
+        "read_file"
+      ],
+      "seconds": 10.19,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/E3-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "E3",
+      "category": "edit",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 4,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file",
+        "edit_file",
+        "read_file"
+      ],
+      "seconds": 11.33,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/E3-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "E3",
+      "category": "edit",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 3,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file",
+        "edit_file"
+      ],
+      "seconds": 8.56,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/E3-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "E4",
+      "category": "edit",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 3.84,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/E4-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "E4",
+      "category": "edit",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 3.48,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/E4-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "E4",
+      "category": "edit",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 3.76,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/E4-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "E4",
+      "category": "edit",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 4.0,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/E4-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "E4",
+      "category": "edit",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 4.19,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/E4-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "S1",
+      "category": "shell",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.9,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/S1-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "S1",
+      "category": "shell",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.29,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/S1-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "S1",
+      "category": "shell",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.87,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/S1-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "S1",
+      "category": "shell",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.67,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/S1-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "S1",
+      "category": "shell",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.51,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/S1-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "S2",
+      "category": "shell",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.8,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/S2-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "S2",
+      "category": "shell",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command"
+      ],
+      "seconds": 4.01,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/S2-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "S2",
+      "category": "shell",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 3.47,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/S2-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "S2",
+      "category": "shell",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.71,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/S2-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "S2",
+      "category": "shell",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command"
+      ],
+      "seconds": 2.59,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/S2-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "M1",
+      "category": "multi",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 4,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command",
+        "run_command",
+        "read_file"
+      ],
+      "seconds": 10.01,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/M1-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "M1",
+      "category": "multi",
+      "run": 2,
+      "passed": false,
+      "stop_reason": "answered",
+      "tool_calls": 6,
+      "failed_tool_calls": 2,
+      "tools_used": [
+        "run_command",
+        "grep",
+        "run_command",
+        "run_command",
+        "read_file",
+        "run_command"
+      ],
+      "seconds": 19.75,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/M1-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "M1",
+      "category": "multi",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 4,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "grep",
+        "write_file",
+        "read_file"
+      ],
+      "seconds": 8.31,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/M1-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "M1",
+      "category": "multi",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 4,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command",
+        "run_command",
+        "read_file"
+      ],
+      "seconds": 19.18,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/M1-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "M1",
+      "category": "multi",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 4,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "run_command",
+        "run_command",
+        "run_command",
+        "read_file"
+      ],
+      "seconds": 9.68,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/M1-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "M2",
+      "category": "multi",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 5.65,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/M2-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "M2",
+      "category": "multi",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 5.67,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/M2-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "M2",
+      "category": "multi",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 5.26,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/M2-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "M2",
+      "category": "multi",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 5.25,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/M2-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "M2",
+      "category": "multi",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 2,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "read_file",
+        "edit_file"
+      ],
+      "seconds": 4.48,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/M2-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "K1",
+      "category": "knowledge",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 0,
+      "failed_tool_calls": 0,
+      "tools_used": [],
+      "seconds": 4.28,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/K1-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "K1",
+      "category": "knowledge",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 0,
+      "failed_tool_calls": 0,
+      "tools_used": [],
+      "seconds": 5.35,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/K1-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "K1",
+      "category": "knowledge",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 0,
+      "failed_tool_calls": 0,
+      "tools_used": [],
+      "seconds": 5.24,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/K1-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "K1",
+      "category": "knowledge",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 0,
+      "failed_tool_calls": 0,
+      "tools_used": [],
+      "seconds": 4.59,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/K1-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "K1",
+      "category": "knowledge",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 0,
+      "failed_tool_calls": 0,
+      "tools_used": [],
+      "seconds": 4.27,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/K1-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "W1",
+      "category": "web",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "web_search"
+      ],
+      "seconds": 4.96,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/W1-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "W1",
+      "category": "web",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 0,
+      "failed_tool_calls": 0,
+      "tools_used": [],
+      "seconds": 2.05,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/W1-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "W1",
+      "category": "web",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "web_search"
+      ],
+      "seconds": 3.79,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/W1-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "W1",
+      "category": "web",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "web_search"
+      ],
+      "seconds": 3.83,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/W1-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "W1",
+      "category": "web",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 0,
+      "failed_tool_calls": 0,
+      "tools_used": [],
+      "seconds": 2.37,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/W1-5.jsonl",
+      "error": null
+    },
+    {
+      "task": "W2",
+      "category": "web",
+      "run": 1,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "web_fetch"
+      ],
+      "seconds": 3.93,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/W2-1.jsonl",
+      "error": null
+    },
+    {
+      "task": "W2",
+      "category": "web",
+      "run": 2,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "web_fetch"
+      ],
+      "seconds": 2.74,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/W2-2.jsonl",
+      "error": null
+    },
+    {
+      "task": "W2",
+      "category": "web",
+      "run": 3,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "web_fetch"
+      ],
+      "seconds": 2.49,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/W2-3.jsonl",
+      "error": null
+    },
+    {
+      "task": "W2",
+      "category": "web",
+      "run": 4,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "web_fetch"
+      ],
+      "seconds": 2.43,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/W2-4.jsonl",
+      "error": null
+    },
+    {
+      "task": "W2",
+      "category": "web",
+      "run": 5,
+      "passed": true,
+      "stop_reason": "answered",
+      "tool_calls": 1,
+      "failed_tool_calls": 0,
+      "tools_used": [
+        "web_fetch"
+      ],
+      "seconds": 2.96,
+      "audit_path": "/home/umang/open-claude-code/evals/results/audit/linux-bash-think-rp105/20261204-192827/W2-5.jsonl",
+      "error": null
+    }
+  ],
+  "summary": {
+    "runs": 80,
+    "pass_rate": 0.975,
+    "by_category": {
+      "edit": 0.95,
+      "files": 1.0,
+      "knowledge": 1.0,
+      "multi": 0.9,
+      "shell": 1.0,
+      "web": 1.0
+    },
+    "mean_tool_calls": 1.74,
+    "mean_failed_tool_calls": 0.05,
+    "median_seconds": 3.83
+  },
+  "skipped_no_network": []
+}
