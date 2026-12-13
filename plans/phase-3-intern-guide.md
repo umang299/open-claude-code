@@ -4,6 +4,20 @@
 **Parent plan:** [high-level-plan.md](high-level-plan.md), Phase 3
 **Starts after:** [phase-2-closeout.md](phase-2-closeout.md) is signed off. The `phase2-final` eval run is this phase's baseline.
 
+> **Review note, 2026-12-04 (pre-Phase-3 close-out, [pre-phase-3-closeout.md](pre-phase-3-closeout.md)):** the body below is unchanged. Where it differs from what was done:
+> - **Linux only** (see the Platform decision in [high-level-plan.md](high-level-plan.md)). The PowerShell parts do not apply.
+> - **T0.1:** the Smart App Control and Code Integrity part does not apply. Recorded `yaml.__with_libyaml__` only: True (PyYAML 6.0.4).
+> - **T0.2:** done in K5 (`occ/skills/`, `occ/builtin_skills/`, wheel probe).
+> - **T0.3.1:** done during the Linux port (L3).
+> - **T0.3.2:** done in K6: W1 needs a successful `web_search`; W2 needs a successful `web_fetch` of example.com.
+> - **T0.3.3:** the baseline is **`linux-final-b`** (97.5%, commit `a1d0416`), not `phase2-final-b`.
+> - **T0.3.4:** the turn-time finding is in [linux-port-report.md](../docs/linux-port-report.md) §10.
+> - The trust prompt shows `.occ/skills`, not `.occ\skills`.
+> - "No git" is replaced by decision D1 (git on `linux-port`, one commit per task, owner merges). "No native-code dependencies" softens to "prefer pure Python".
+> - **T6** compares with `linux-final-b`.
+> - **T7's D11** includes manual checks 4b, 4c and 4d.
+> - The eval runs include `--repeat-penalty 1.05` on the server, so results before it are not comparable.
+
 ---
 
 ## 1. What we are building, and why
@@ -194,13 +208,10 @@ class SkillsConfig(BaseModel):
 3. **Carry-overs from the Phase 2 review and the documentation pass (added 2026-12-01).** Do these
    before T1. They change what the model sees, so T6's `skills` eval must be compared with a
    re-measured baseline, not the old `phase2-final`.
-   1. **Fix `RunCommandArgs`** (`occ/tools/shell.py`). Its class docstring is sent to the model as
-     the schema description: pydantic copies model docstrings into the JSON schema. Its `command`
-     field also says "The PowerShell command to run" even under Git Bash.
-     - Turn the docstring into a `#` comment.
-     - Make the field description depend on the shell, the same way the tool description does.
-     - Add a unit test asserting that no registered tool's `Args` schema has a top-level
-       `description`, so the trap cannot return. See `occ/tools/README.md`, "The Args docstring trap".
+   1. **Fix `RunCommandArgs`** (`occ/tools/shell.py`). Done in the Linux port (L3).
+     - The class docstring is now a `#` comment, so no docstring reaches the JSON schema.
+     - The `command` field says "The bash command to run". The tool is Linux-only, so no shell switch is needed.
+     - `tests/unit/test_shell_unit.py` asserts that the tool's parameters schema has no top-level `description`, so the trap cannot return.
    2. **Make W1 and W2 require the web.** Their checks pass on an answer from memory (3 of 5 W1 runs
       in `phase2-final`). Require a successful `web_search` (W1) or `web_fetch` (W2) call in
       `RunRecord.calls`. Add pass and fail examples to `tests/unit/test_evals.py`.

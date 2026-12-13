@@ -7,6 +7,11 @@ The eval runs the real tools, but nobody is there to answer prompts, so this pol
   - run_command is approved unless a risky pattern matches, in which case it is refused.
 
 Nothing is ever saved as a project permission: the policy never reaches the store.
+
+Attributes:
+    FILE_WRITE_TOOLS: Tools that change files.
+    FILE_READ_TOOLS: Tools that only read files.
+    WEB_TOOLS: Tools that reach the web.
 """
 
 from __future__ import annotations
@@ -26,12 +31,21 @@ class EvalPermissions(PermissionManager):
     """A PermissionManager with no prompt: every decision comes from the policy above."""
 
     def __init__(self) -> None:
-        """No prompt, no yolo, no store: nothing can be saved."""
+        """Set up with no prompt, no yolo and no store, so nothing can be saved."""
         super().__init__(ask=None, yolo=False, store=None)
 
     def check(self, tool: Tool, args: BaseModel, ctx: ToolContext) -> PermissionDecision:
-        """Decide by the policy in the module docstring. Refusals use 'denied_by_user', so the
-        agent and the audit treat them exactly like a user's 'no'."""
+        """Decide by the policy in the module docstring.
+
+        Args:
+            tool: The tool being called.
+            args: The validated arguments.
+            ctx: The run's context (its project root is the run's copy).
+
+        Returns:
+            The decision. Refusals use 'denied_by_user', so the agent and the audit treat them
+            exactly like a user's 'no'.
+        """
         if not tool.needs_permission(args, ctx):
             return PermissionDecision(True, "no_permission_needed")
         if tool.name == "run_command":

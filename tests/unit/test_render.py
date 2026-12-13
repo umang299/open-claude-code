@@ -28,15 +28,15 @@ def make_renderer(n_ctx: int = 16384) -> tuple[Renderer, Console, Console]:
 def test_answer_text_goes_to_out_and_activity_goes_to_err() -> None:
     renderer, out, err = make_renderer()
 
-    renderer.handle(ToolCallStarted("c1", "run_command", "Get-ChildItem"))
+    renderer.handle(ToolCallStarted("c1", "run_command", "ls -la"))
     renderer.handle(ToolCallFinished("c1", "run_command", "exit_code: 0\n---\nfile.py", False))
     renderer.handle(TextDelta("There is one file."))
     renderer.handle(TurnFinished("There is one file.", "answered", None))
 
     assert "There is one file." in out.export_text(clear=False)
     assert "▶ run_command" in err.export_text(clear=False)
-    assert "Get-ChildItem" in err.export_text(clear=False)
-    assert "Get-ChildItem" not in out.export_text(clear=False)
+    assert "ls -la" in err.export_text(clear=False)
+    assert "ls -la" not in out.export_text(clear=False)
 
 
 def test_successful_tool_call_shows_a_check_and_the_first_lines_only() -> None:
@@ -104,7 +104,7 @@ def test_thinking_does_not_print_the_reasoning_text() -> None:
 def test_square_brackets_in_model_text_are_not_read_as_markup() -> None:
     renderer, _, err = make_renderer()
 
-    renderer.handle(ToolCallStarted("c1", "run_command", "Write-Output '[bold]'"))
+    renderer.handle(ToolCallStarted("c1", "run_command", "echo '[bold]'"))
 
     assert "[bold]" in err.export_text(clear=False)
 
@@ -117,7 +117,7 @@ def test_permission_options_keep_their_brackets(tmp_path: object) -> None:
     console = Console(record=True, width=120, file=io.StringIO())
     request = PermissionRequest(
         tool_name="run_command",
-        summary="Get-Date",
+        summary="date",
         key="run_command:get-date",
         warning=None,
         scopes=frozenset({Scope.SESSION, Scope.PROJECT}),

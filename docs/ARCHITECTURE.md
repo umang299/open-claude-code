@@ -12,7 +12,7 @@ section links to the component README that goes deeper.
 ## 1. What occ is
 
 `occ` is a command-line coding and research agent in the style of Claude Code, built to run
-**entirely on one Windows laptop**:
+**entirely on one Linux machine** (the reference machine: WSL2 Ubuntu-24.04 on a laptop):
 
 - The model is **MiniCPM5-2B** (2.5B parameters), served locally by **llama.cpp's `llama-server`**
   on an RTX 3050 Ti with 4 GB of VRAM. Nothing leaves the machine except web searches and fetched
@@ -29,6 +29,7 @@ and the evidence for every decision in `docs/phase*-*.md`.
 | 0 | Model serving spike: does the model run, how fast, how do tool calls come back | ✅ [findings](phase0-findings.md) |
 | 1 | Core agent: package, config, streaming client, loop, `run_command`, permissions, REPL | ✅ [report](phase1-report.md) |
 | 2 | File and web tools, eval suite, shell decision, saved permissions | ✅ built and closed out; keyboard demos pending ([report](phase2-report.md)) |
+| — | Linux port: occ and the server on Linux only; Windows dropped (2026-12-03) | ✅ code and tests; Linux eval run pending ([plan](../plans/linux-port.md)) |
 | 3 | Skills plugin (`SKILL.md`) | planned ([guide](../plans/phase-3-intern-guide.md)) |
 | 4 | Long conversations (compaction) and saved sessions | planned |
 | 5 | Hardening and a larger eval suite | planned |
@@ -51,8 +52,8 @@ and the evidence for every decision in `docs/phase*-*.md`.
  │          │                                               │                       │
  │          ├── llm/client.py LLMClient.stream_chat ───HTTP/SSE──┐                  │
  │          │                                                    │                  │
- │          ├── tools/registry.py ─► run_command (shell.py + shell_bash.py,          │
- │          │                         winjob.py, cmdparse.py)                       │
+ │          ├── tools/registry.py ─► run_command (shell.py, proctree.py,             │
+ │          │                         cmdparse.py) → bash in its own session        │
  │          │                     ─► read_file write_file edit_file glob grep       │
  │          │                         (files.py)                                    │
  │          │                     ─► web_search web_fetch (web.py, ddg.py)          │
@@ -61,9 +62,9 @@ and the evidence for every decision in `docs/phase*-*.md`.
  └──────────────────────────────────────────────────────────┬───────────────────────┘
                                                             │ 127.0.0.1:8080, API key
                                   ┌─────────────────────────▼──────────────────────┐
-                                  │ llama-server in WSL2 (llama.cpp b12774, CUDA)   │
+                                  │ llama-server (llama.cpp b12774, CUDA)           │
                                   │ MiniCPM5-2B-Q8_0.gguf, 16K context, --jinja     │
-                                  │ started by scripts/start_server.ps1             │
+                                  │ started by scripts/start_server.sh              │
                                   └─────────────────────────────────────────────────┘
 ```
 
@@ -75,11 +76,11 @@ and the evidence for every decision in `docs/phase*-*.md`.
 | Configuration | `occ/config.py` | Defaults → `~/.occ/config.toml` → `./.occ/config.toml` → command line | [occ/README.md](../occ/README.md#configpy) |
 | Model client | `occ/llm/` | Streams `/v1/chat/completions`, reassembles tool calls, fallback XML parser | [occ/llm/README.md](../occ/llm/README.md) |
 | Agent loop | `occ/agent/` | Holds the history, runs turns, enforces stop rules, emits events, builds the system prompt | [occ/agent/README.md](../occ/agent/README.md) |
-| Tools | `occ/tools/` | The 8 tools, the `Tool` base class, the registry, and the Windows process plumbing | [occ/tools/README.md](../occ/tools/README.md) |
+| Tools | `occ/tools/` | The 8 tools, the `Tool` base class, the registry, and the process plumbing behind `run_command` | [occ/tools/README.md](../occ/tools/README.md) |
 | Permissions | `occ/permissions.py` | Decides whether a call runs; risky patterns; saved project rules | [occ/README.md](../occ/README.md#permissionspy), [SECURITY.md](SECURITY.md) |
 | Audit log | `occ/audit.py` | One line per tool call, without file contents | [occ/README.md](../occ/README.md#auditpy) |
 | Terminal UI | `occ/ui/` | Rendering events, the permission prompt, the REPL and slash commands | [occ/ui/README.md](../occ/ui/README.md) |
-| Model server | `scripts/start_server.ps1`, `.local/` | llama.cpp binaries, the GGUF model, launch flags | [MODEL-SERVING.md](MODEL-SERVING.md), [scripts/README.md](../scripts/README.md) |
+| Model server | `scripts/start_server.sh`, `.local/` | the GGUF model, launch flags, the API key file | [MODEL-SERVING.md](MODEL-SERVING.md), [scripts/README.md](../scripts/README.md) |
 | Evals | `evals/` | 16 scripted tasks run against the real model in a throwaway project copy | [evals/README.md](../evals/README.md) |
 | Tests | `tests/` | Unit tests (fast, no GPU), slow tests (real shells), live tests (real server) | [tests/README.md](../tests/README.md) |
 | Spikes | `spikes/` | The Phase 0 and Phase 1 experiments, kept as run | [spikes/README.md](../spikes/README.md) |
@@ -93,11 +94,11 @@ are real; open them alongside. 🎬 [Animated version](animations/agent-loop.htm
 
 1. **Start-up** (`occ/__main__.py` → `occ/cli.py: main → _start`).
    - Output streams are switched to UTF-8; logging goes to `~/.occ/logs/occ.log` (never the terminal).
-   - `load_config` merges the config sources. `LLMClient.server_info()` calls `/health` and `/props`
-     and reads the context size (`n_ctx`, 16,384). If the server is down, occ prints how to start
-     it and exits with code 1.
-   - `fall_back_if_bash_missing` switches to PowerShell for this run if Git Bash is not installed.
-   - `ToolRegistry(default_tools(shell_kind))` builds the 8 tools. `_build_agent` creates the
+   - `load_config` merges the config sources. `shell_problem` checks that bash exists (exit 1 if
+     not), and `install_exit_handlers` makes SIGTERM, SIGHUP and exit kill any running command.
+   - `LLMClient.server_info()` calls `/health` and `/props` and reads the context size (`n_ctx`,
+     16,384). If the server is down, occ prints how to start it and exits with code 1.
+   - `ToolRegistry(default_tools())` builds the 8 tools. `_build_agent` creates the
      `PermissionManager` (with the project's saved rules), the `AuditLog`, and the `Agent`.
      The agent builds the **system prompt once** (`agent/prompts.py`) and puts it in `history[0]`.
 
@@ -149,9 +150,9 @@ Break one of these and something fails far away from the change. Each has tests.
 | 5 | **Tools never raise for expected problems**; they return `ToolResult(is_error=True)` with an `ERROR:` message the model can act on. Only `KeyboardInterrupt` propagates. | The model can correct itself; the turn keeps going. | `Tool` contract; `Agent._execute` catches the rest |
 | 6 | **The agent never prints.** It emits events; only `ui/` and `cli.py` write to the terminal. Library code logs to `occ.log`. | Headless and REPL share the loop; tests can record events. | Layer rules (§5) |
 | 7 | **Security checks fail closed.** If a containment, address, parse or permission check cannot decide, the answer is "ask" or "block". | The model is not trusted. | [SECURITY.md](SECURITY.md) |
-| 8 | **Everything the model sees is budgeted.** System prompt ≤ 350 tokens; all tool schemas ≤ 1,200 tokens (measured 337 and 1,042). | It is sent on every request to a 2B model with a 16K window. | `scripts/token_budget.py` |
-| 9 | **No native-code dependencies** without approval; run as `python -m occ`. | Windows Smart App Control blocks unsigned native files. | `tests/unit/test_dependencies_load.py` |
-| 10 | **Every network call and every subprocess has a timeout.** | A hung call must never hang the agent. | Config values in `config.py` |
+| 8 | **Everything the model sees is budgeted.** System prompt ≤ 350 tokens; all tool schemas ≤ 1,200 tokens (measured 334 and 1,020). | It is sent on every request to a 2B model with a 16K window. | `scripts/token_budget.py` |
+| 9 | **Dependencies stay pure Python where possible.** | Fewer build and platform problems (it began as a Windows Smart App Control rule). | `tests/unit/test_dependencies_load.py` |
+| 10 | **Every network call and every subprocess has a timeout**, and a stopped command takes its whole process tree with it. | A hung call must never hang the agent; nothing may keep running after Ctrl+C. | Config values in `config.py`; `occ/tools/proctree.py`; `tests/unit/test_shell.py` |
 
 ---
 
@@ -168,7 +169,6 @@ cli.py ─────────► ui/ ──────► agent/ ───
   `PermissionManager` it was given.
 - `tools/` never imports `agent/`. A tool sees only its arguments and a `ToolContext`.
 - `permissions.py` imports `tools/base.py` (for `Tool`, `Scope`) and nothing above it.
-- `appcontrol.py` imports only the standard library, so it still works when other imports fail.
 
 **Dependency injection** is the testing strategy: `Agent` receives its model (`ChatModel` protocol),
 registry, permission manager and `emit` callback, so unit tests use a scripted `FakeLLM`
@@ -183,14 +183,16 @@ registry, permission manager and `emit` callback, so unit tests use a scripted `
 | `~/.occ/config.toml` | you | User settings (optional). See the config reference in [occ/README.md](../occ/README.md#configpy). |
 | `<project>/.occ/config.toml` | you | Project settings; win over the user file. |
 | `<project>/.occ/permissions.json` | occ (`[p]` answers) | Saved "always in this project" keys. Protected: changing it always asks. |
+| `~/.occ/api_key` | `scripts/start_server.sh --new-key` | The model server's API key (0600), read by both the server and occ. |
 | `~/.occ/history.txt` | prompt_toolkit | Your REPL input history (arrow-up). |
 | `~/.occ/logs/occ.log` | `logging` | Diagnostic log, including tracebacks. First place to look when something breaks. |
 | `~/.occ/logs/tools.jsonl` | `audit.py` | One JSON line per tool call: tool, arguments (contents hashed), decision, error, exit code, duration. |
-| `.local/llama.cpp/`, `.local/models/`, `.local/logs/` | you / scripts | Server binaries, GGUF files, server logs. Not code; never committed. |
-| `%TEMP%\occ-*.sh` | `shell_bash.py` | The wrapped bash script for one command; deleted after the run. |
-| `%TEMP%\occ-eval\…` | `evals/run.py` | Throwaway project copies for eval runs; deleted unless `--keep`. |
+| `.local/models/`, `.local/logs/` | you / scripts | GGUF files, server logs. Not code; never committed. |
+| `$TMPDIR/occ-*.sh` | `shell.py` | The wrapped bash script for one command (0600); deleted after the run. |
+| `$TMPDIR/occ-eval/…` | `evals/run.py` | Throwaway project copies for eval runs; deleted unless `--keep`. |
 
 The project root is **the folder occ was started in** (`Path.cwd()`); file tools act freely only inside it.
+Everything occ writes under `~/.occ` and `.occ` is private to the user (0700 folders, 0600 files).
 
 ---
 
@@ -201,13 +203,14 @@ The project root is **the folder occ was started in** (`Path.cwd()`); file tools
 | Language | Python 3.12 | Owner's preference; `.venv` already present |
 | Model | MiniCPM5-2B instead of the originally planned Gemma-4-E2B | Model card: BFCL v4 66.6 vs 36.6, SWE-bench Verified 46.4 vs 2.0, half the parameters |
 | Precision | Q8_0 GGUF, all 43 layers on the GPU | F16 is 5.04 GB and cannot fit 4 GB. [phase0-findings §7](phase0-findings.md); 🎬 [VRAM](animations/vram.html) |
-| Runtime | llama.cpp `llama-server`, Linux CUDA build **inside WSL2** (since 2026-12-02) | Windows Smart App Control blocks the unsigned Windows build ([issue](../content/issues/2026-12-02-smart-app-control-blocks-llama-server.md)); Linux programs in WSL are not checked |
+| Platform | **Linux only** (native or WSL2); occ and the server on the same machine (since 2026-12-03) | Owner's decision: Windows is off the roadmap. Before that, the server already ran in WSL because Windows Smart App Control blocked the Windows llama.cpp ([issue](../content/issues/2026-12-02-smart-app-control-blocks-llama-server.md)). [plans/linux-port.md](../plans/linux-port.md) |
+| Runtime | llama.cpp `llama-server`, Linux CUDA build | [MODEL-SERVING.md](MODEL-SERVING.md) |
 | Server settings | 16K context, f16 KV cache (row B2): 62 tok/s, ~3,700 tok/s prefill | [phase0-findings §7](phase0-findings.md) |
 | Tool-call format | Read `tool_calls` from the server; XML parser only as a fallback | Phase 0: 40/40 calls parsed by the server |
 | Thinking | **On** by default | Phase 2 eval: 98.8% vs 82.5% pass rate ([phase2-report §5](phase2-report.md)) |
-| Shell | **Git Bash**, PowerShell as fallback | Phase 2 eval: 82% fewer failed calls; noise check 40/40 vs 33/40 |
-| Web search | Own pure-Python client for DuckDuckGo's HTML page | `ddgs` needs native `lxml`, blocked by Smart App Control |
-| Native code | None of our own; `python -m occ` | Smart App Control is on (decision 2026-11-30) |
+| Shell | **bash** | Phase 2 eval on Windows: Git Bash had 82% fewer failed calls than PowerShell (noise check 40/40 vs 33/40); on Linux bash is native |
+| Web search | Own pure-Python client for DuckDuckGo's HTML page | Replaced `ddgs`, which needed native `lxml` (blocked by Smart App Control on Windows at the time) |
+| API key | `~/.occ/api_key` (0600), passed to the server with `--api-key-file` | Command lines are readable by every local process; an env var is copied into every child |
 | Git | No commits yet | Owner's instruction |
 
 The full decision table, with dates, is in [plans/high-level-plan.md](../plans/high-level-plan.md).
@@ -216,12 +219,10 @@ The full decision table, with dates, is in [plans/high-level-plan.md](../plans/h
 
 ## 8. Known issues worth knowing before you change things
 
-- **`run_command`'s argument schema has two problems the model sees on every request** (found while
-  writing these docs, 2026-12-01). `RunCommandArgs` has a class docstring, which pydantic puts into
-  the JSON schema as a `description` (a note for developers, sent to the model), and its `command`
-  field says "The PowerShell command to run" even when the shell is Git Bash. Fixing it changes the
-  model's input, so it needs an eval re-run; it is listed for Phase 3, task T0. See
-  [occ/tools/README.md](../occ/tools/README.md#the-args-docstring-trap).
+- **The model's input changed in the Linux port** (2026-12-03): the system prompt says Linux and
+  bash, and `RunCommandArgs` lost its docstring and its "PowerShell" field description (the Phase 3
+  T0 fix, done early). The live tests pass and the token budget holds (334 / 1,020), but **the eval
+  suite has not been re-run on Linux yet**; `phase2-final` was measured on Windows.
 - **The web eval tasks (W1, W2) can pass without using the web**: their checks only look at the
   answer text. See [evals/README.md](../evals/README.md#known-weaknesses-of-the-checks).
 - **The prompt rule "don't work around a refusal" is ignored** by the model in 2 of 3 runs; the
@@ -252,7 +253,7 @@ The full decision table, with dates, is in [plans/high-level-plan.md](../plans/h
 | **Risky pattern** | A regex in `permissions.py` (e.g. `rm -rf`, `.occ/`, a local IP) that forces a prompt with a warning. |
 | **Compound command** | A shell line with `;`, `|`, `&&`, redirection or sub-expressions; allowed only if every command in it is allowed. |
 | **Fail closed** | When unsure, refuse or ask rather than allow. |
-| **Smart App Control (SAC)** | A Windows 11 feature that blocks unsigned native files; why occ avoids native dependencies. |
+| **Smart App Control (SAC)** | A Windows 11 feature that blocks unsigned native files. It shaped Phases 0–2 (no native dependencies, the server in WSL); occ no longer runs on Windows. |
 | **Eval / variant / baseline** | A scored run of the task suite with given settings; a named configuration; the run new changes are compared against (`phase2-final`). |
 | **Spike** | A short, time-boxed experiment whose output is knowledge, not product code. |
 | **Headless** | `occ -p "…"`: answer once, print to stdout, exit. |

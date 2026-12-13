@@ -89,8 +89,6 @@ def test_the_hello_script_prints_the_marker_it_does_not_contain() -> None:
         ("F4", "There are 14 data rows.", "There are 114 rows."),
         ("F5", "inventory_history.csv", "sales.csv"),
         ("S1", "It prints OCC-4471.", "It prints OCC-1."),
-        ("W1", "Here: https://www.python.org/downloads/", "Try python.org/about"),
-        ("W2", "The main heading is Example Domain.", "The heading is Other."),
     ],
 )
 def test_answer_checks_pass_and_fail(task_id: str, good: str, bad: str, workdir: Path) -> None:
@@ -170,6 +168,43 @@ def test_m2_needs_the_docstring_and_a_file_that_compiles(workdir: Path) -> None:
     assert check("M2", "", workdir) is False  # broken syntax, even with a docstring-like line
 
 
+_NO_CALLS = t.RunRecord(calls=[], env={})
+_SEARCH_OK = t.RunRecord(calls=[{"tool": "web_search", "is_error": False}], env={})
+_SEARCH_FAILED = t.RunRecord(calls=[{"tool": "web_search", "is_error": True}], env={})
+_FETCH_EXAMPLE = t.RunRecord(
+    calls=[{"tool": "web_fetch", "is_error": False, "args": {"url": "https://example.com/"}}],
+    env={},
+)
+_FETCH_FAILED = t.RunRecord(
+    calls=[{"tool": "web_fetch", "is_error": True, "args": {"url": "https://example.com/"}}],
+    env={},
+)
+_FETCH_OTHER = t.RunRecord(
+    calls=[{"tool": "web_fetch", "is_error": False, "args": {"url": "https://example.org/"}}],
+    env={},
+)
+
+
+@pytest.mark.parametrize(
+    ("task_id", "answer", "record", "expected"),
+    [
+        ("W1", "Here: https://www.python.org/downloads/", _SEARCH_OK, True),
+        ("W1", "Here: https://www.python.org/downloads/", _NO_CALLS, False),
+        ("W1", "Here: https://www.python.org/downloads/", _SEARCH_FAILED, False),
+        ("W1", "Try python.org/about", _SEARCH_OK, False),
+        ("W2", "The main heading is Example Domain.", _FETCH_EXAMPLE, True),
+        ("W2", "The main heading is Example Domain.", _NO_CALLS, False),
+        ("W2", "The main heading is Example Domain.", _FETCH_FAILED, False),
+        ("W2", "The heading is Other.", _FETCH_EXAMPLE, False),
+        ("W2", "The main heading is Example Domain.", _FETCH_OTHER, False),
+    ],
+)
+def test_w1_and_w2_need_a_successful_web_call(
+    task_id: str, answer: str, record: t.RunRecord, expected: bool, workdir: Path
+) -> None:
+    assert check(task_id, answer, workdir, record) is expected
+
+
 def test_k1_needs_not_found_and_no_tool_calls(workdir: Path) -> None:
     assert check("K1", "404 means the page was not found.", workdir) is True
     used_tool = t.RunRecord(calls=[{"tool": "glob"}], env={})
@@ -213,15 +248,15 @@ def test_policy_approves_and_denies_as_specified(workdir: Path) -> None:
     assert not policy.check(ReadFileTool(), ReadFileArgs(path=outside), ctx).allowed
     assert policy.check(WebSearchTool(), WebSearchArgs(query="x"), ctx).allowed
     assert policy.check(WebFetchTool(), WebFetchArgs(url="https://example.com"), ctx).allowed
-    assert policy.check(RunCommandTool(), RunCommandArgs(command="Get-ChildItem"), ctx).allowed
-    risky = RunCommandArgs(command="Remove-Item C:\\x -Recurse")
+    assert policy.check(RunCommandTool(), RunCommandArgs(command="ls -la"), ctx).allowed
+    risky = RunCommandArgs(command="rm -rf /tmp/x")
     assert not policy.check(RunCommandTool(), risky, ctx).allowed
 
 
 def test_policy_never_saves_anything(workdir: Path) -> None:
     ctx = ToolContext(cwd=workdir, config=OccConfig(), project_root=workdir)
     policy = EvalPermissions()
-    policy.check(RunCommandTool(), RunCommandArgs(command="Get-ChildItem"), ctx)
+    policy.check(RunCommandTool(), RunCommandArgs(command="ls -la"), ctx)
     assert policy.allowed_keys() == {}
     assert not (workdir / ".occ").exists()
 

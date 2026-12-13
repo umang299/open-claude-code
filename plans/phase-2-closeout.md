@@ -1,5 +1,7 @@
 # Phase 2 close-out (intern task list)
 
+> **Review note, 2026-12-04: C8 keyboard demos run on Linux.** The script was ported to bash in K1 (see [docs/phase2-keyboard-demos.md](../docs/phase2-keyboard-demos.md)). The owner ran it at the keyboard. Results are in the C8 table of [phase2-report.md](../docs/phase2-report.md) §11. D4 failed on its first run (the file read `DEBUG = True` after an `n` answer) and was re-run by the owner, who reports it done; the FAIL stays on record.
+
 **Owner:** Intern  **Reviewer:** Manager  **Time box:** 4 working days
 **Why:** the Phase 2 review ([docs/phase2-report.md](../docs/phase2-report.md)) found two blockers and a few smaller defects. The manager decided both blockers on 2026-11-30. Phase 2 is signed off when everything below is done **and** the manager has run the keyboard demos (C8).
 
@@ -128,9 +130,9 @@ Each step says what to type and what should happen. The manager records pass or 
 
 ## Done when
 
-- [ ] `pip list` shows no `lxml`, `ddgs` or `trafilatura`. The load test passes, and `web_search` and `web_fetch` work live.
-- [ ] The loopback warning, the prompt rule and the API key are in place, and the live no-bypass test passes.
-- [ ] The Git Bash fallback works, and the prompt asks again on an unknown key.
-- [ ] The default `python -m pytest` runs in under 15 s; the `OCC_SLOW=1` and `OCC_LIVE=1` runs pass; ruff is clean.
-- [ ] The `phase2-final` eval and the noise check are in the report.
-- [ ] The manager's keyboard demos pass, and the report is updated.
+- [x] `pip list` shows no `lxml`, `ddgs` or `trafilatura` (checked 2026-12-04). The load test passes, and `web_search` and `web_fetch` work live.
+- [x] The loopback warning, the prompt rule and the API key are in place. The live no-bypass test passes when the model makes the `web_fetch` call; on 2026-12-04 it failed once because the model made no call (see [linux-port-report.md](../docs/linux-port-report.md) §4).
+- [x] The prompt asks again on an unknown key (tests and manual check 8). **Git Bash fallback: not applicable** on Linux; the Linux port removed Git Bash and the PowerShell fallback, and bash is the only backend.
+- [x] The default `python -m pytest` runs in under 15 s (3.3 s on 2026-12-04); the `OCC_SLOW=1` suite passes; the `OCC_LIVE=1` suite passes except the intermittent model-behaviour test above; ruff is clean.
+- [x] The `phase2-final` eval and the noise check are in the report.
+- [ ] The manager's keyboard demos pass, and the report is updated. Recorded 2026-12-04: owner-reported PASS for D3, D5, D8, D9, D10; D4 failed on its first run and was re-run by the owner, who reports it done. **Manager review pending.**

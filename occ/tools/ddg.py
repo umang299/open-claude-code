@@ -2,8 +2,11 @@
 
 This is an unofficial endpoint: its page layout can change at any time. All knowledge of it lives
 in this module, and tests/fixtures/ddg_*.html hold real pages to test the parsing against.
-Parsing uses Python's built-in "html.parser", never lxml: occ has no native dependencies of its
-own (Windows Smart App Control blocks unsigned native files).
+Parsing uses Python's built-in "html.parser", never lxml: occ keeps its dependencies pure Python.
+
+Attributes:
+    SEARCH_URL: The endpoint the query is POSTed to.
+    UNAVAILABLE_MESSAGE: The error text when DuckDuckGo does not give a results page.
 """
 
 from __future__ import annotations
@@ -28,7 +31,13 @@ class SearchUnavailable(Exception):
 
 @dataclass(frozen=True)
 class SearchHit:
-    """One search result: the link text, the target URL (redirects unwrapped), the snippet."""
+    """One search result.
+
+    Attributes:
+        title: The link text.
+        url: The target URL, with DuckDuckGo's redirect unwrapped.
+        snippet: The result's summary text ('' if there is none).
+    """
 
     title: str
     url: str
@@ -38,7 +47,11 @@ class SearchHit:
 def unwrap_href(href: str) -> str:
     """Turn DuckDuckGo's redirect link (//duckduckgo.com/l/?uddg=<target>) into the target.
 
-    A direct link is returned unchanged.
+    Args:
+        href: The result link's href.
+
+    Returns:
+        The target URL; a direct link is returned unchanged (made absolute if needed).
     """
     if href.startswith("//"):
         href = "https:" + href
@@ -53,10 +66,18 @@ def unwrap_href(href: str) -> str:
 
 
 def parse_results(page: str, max_results: int) -> list[SearchHit]:
-    """The results on a page, in order, without adverts, at most max_results of them.
+    """Read the results from a results page, in order, without adverts.
 
-    Returns [] for a real "no results" page. Raises SearchUnavailable for a page that has no
-    results and does not say so (a challenge page, or a layout this module no longer knows).
+    Args:
+        page: The HTML of the results page.
+        max_results: The most results returned.
+
+    Returns:
+        The results; an empty list for a real "no results" page.
+
+    Raises:
+        SearchUnavailable: The page has no results and does not say so (a challenge page, or a
+            layout this module no longer knows).
     """
     soup = BeautifulSoup(page, "html.parser")
     hits: list[SearchHit] = []
@@ -83,14 +104,35 @@ def parse_results(page: str, max_results: int) -> list[SearchHit]:
 
 
 def _says_no_results(soup: BeautifulSoup) -> bool:
-    """True if the page is a genuine "no results" page (not a challenge or a changed layout)."""
+    """Check whether a page is a genuine "no results" page.
+
+    Args:
+        soup: The parsed page.
+
+    Returns:
+        True for a "no results" page; False for a challenge or a changed layout.
+    """
     if soup.select_one(".no-results") is not None:
         return True
     return "no results" in soup.get_text(" ", strip=True).lower()
 
 
 def search(query: str, *, user_agent: str, timeout_s: float, max_results: int) -> list[SearchHit]:
-    """POST the query and parse the page. Raises SearchUnavailable or httpx.HTTPError."""
+    """POST the query to DuckDuckGo and parse the results page.
+
+    Args:
+        query: The search text; the only thing sent.
+        user_agent: The User-Agent header.
+        timeout_s: The request timeout.
+        max_results: The most results returned.
+
+    Returns:
+        The results (possibly empty).
+
+    Raises:
+        SearchUnavailable: A non-200 answer, or a page that is not a results page.
+        httpx.HTTPError: A network error.
+    """
     response = httpx.post(
         SEARCH_URL,
         data={"q": query},

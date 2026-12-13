@@ -1,13 +1,12 @@
 """Saved rules, compound commands and /permissions (Phase 2, T6).
 
-The command parser is checked with real PowerShell on Windows, and with bashlex everywhere. The
-manager tests use the bash backend, so they do not depend on the platform.
+The command parser (bashlex) only parses; nothing is run.
 """
 
 from __future__ import annotations
 
 import os
-import sys
+import stat
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -27,13 +26,6 @@ from occ.tools.cmdparse import command_names
 from occ.tools.files import WriteFileArgs, WriteFileTool
 from occ.tools.shell import RunCommandArgs, RunCommandTool
 from occ.ui.repl import Repl
-
-WINDOWS_ONLY = pytest.mark.skipif(sys.platform != "win32", reason="PowerShell parser: Windows")
-
-
-def real_powershell(test: object) -> object:
-    """Windows only, and slow: each call starts PowerShell."""
-    return pytest.mark.slow(WINDOWS_ONLY(test))
 
 
 class Recorder:
@@ -61,7 +53,7 @@ def bash_manager(ask: Recorder, store: PermissionStore | None = None) -> Permiss
     return PermissionManager(ask=ask, yolo=False, store=store)
 
 
-TOOL = RunCommandTool("bash")
+TOOL = RunCommandTool()
 
 
 # --- the store ------------------------------------------------------------------------------
@@ -75,6 +67,13 @@ def test_store_round_trip(tmp_path: Path) -> None:
     reloaded = PermissionStore(tmp_path / ".occ" / "permissions.json")
     assert reloaded.load() == {"run_command:git", "web_fetch:docs.python.org"}
     assert (tmp_path / ".occ" / "permissions.json").read_text(encoding="utf-8").startswith("{")
+
+
+def test_the_permissions_file_is_private(tmp_path: Path) -> None:
+    path = tmp_path / ".occ" / "permissions.json"
+    PermissionStore(path).add("run_command:git")
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert stat.S_IMODE(path.parent.stat().st_mode) == 0o700
 
 
 def test_a_failed_write_leaves_the_old_file_whole(
@@ -124,28 +123,11 @@ def test_only_run_command_and_web_fetch_keys_are_saveable(tmp_path: Path) -> Non
 # --- compound commands: the parser ----------------------------------------------------------
 
 
-@real_powershell
-@pytest.mark.parametrize(
-    ("text", "expected"),
-    [
-        ("Get-ChildItem | Select-Object -First 3", ["Get-ChildItem", "Select-Object"]),
-        ("$x = Get-Date; $x", ["Get-Date"]),
-        ("& $cmd", None),
-        ("Get-ChildItem > out.txt", None),
-        ("if (", None),
-    ],
-)
-def test_powershell_names_from_the_real_parser(text: str, expected: list[str] | None) -> None:
-    assert command_names(text, "powershell") == expected
-
-
-@real_powershell
-def test_powershell_parser_never_runs_the_text(tmp_path: Path) -> None:
+def test_the_bash_parser_never_runs_the_text(tmp_path: Path) -> None:
     victim = tmp_path / "keep-me.txt"
     victim.write_text("still here", encoding="utf-8")
-    text = f"'; Remove-Item '{victim}'; '"
 
-    command_names(text, "powershell")  # parsed only
+    command_names(f"rm '{victim}'; echo $(rm '{victim}')")  # parsed only
 
     assert victim.read_text(encoding="utf-8") == "still here"
 
@@ -162,15 +144,19 @@ def test_powershell_parser_never_runs_the_text(tmp_path: Path) -> None:
         ("echo `date`", None),
         ("bash -c 'rm -rf x'", None),
         ("if then", None),
+        ("ls | sudo tee /etc/x", None),
+        ("find . -name x | xargs rm", None),
+        ("env FOO=1 make", None),
+        ("ls; /usr/bin/sudo id", None),
+        ("git status && ./build.sh", ["git", "./build.sh"]),
     ],
 )
 def test_bash_names_with_bashlex(text: str, expected: list[str] | None) -> None:
-    assert command_names(text, "bash") == expected
+    assert command_names(text) == expected
 
 
 def test_an_empty_command_cannot_be_analysed() -> None:
-    assert command_names("   ", "bash") is None
-    assert command_names("   ", "powershell") is None
+    assert command_names("   ") is None
 
 
 # --- compound commands: the manager --------------------------------------------------------

@@ -3,6 +3,12 @@
 The renderer takes two consoles. In headless mode the answer text goes to `out` (stdout) and
 everything else goes to `err` (stderr), so `occ -p "..." > answer.txt` captures only the answer.
 In the REPL both are the same console.
+
+Attributes:
+    PREVIEW_LINES: Output lines shown after a tool call (errors, unknown tools).
+    EDIT_DIFF_PREVIEW_LINES: Diff lines shown after an edit.
+    LIST_PREVIEW_LINES: Result lines shown after glob and grep.
+    CONTEXT_WARNING_SHARE: Warn once the conversation fills this share of the context.
 """
 
 from __future__ import annotations
@@ -38,8 +44,13 @@ class Renderer:
     """Handles one event at a time. Keeps the thinking spinner and the 'mid-line' state."""
 
     def __init__(self, out: Console, err: Console, n_ctx: int) -> None:
-        """`out` gets the answer text, `err` everything else (the same console in the REPL).
-        `n_ctx` is the server's context size, for the token-usage line."""
+        """Set up the renderer.
+
+        Args:
+            out: Gets the answer text (stdout in headless mode).
+            err: Gets everything else (the same console as `out` in the REPL).
+            n_ctx: The server's context size, for the token-usage line.
+        """
         self._out = out
         self._err = err
         self._n_ctx = n_ctx
@@ -48,7 +59,11 @@ class Renderer:
         self._text_ends_with_newline = True
 
     def handle(self, event: Event) -> None:
-        """Show one event. Unknown events are ignored, so the agent can add more later."""
+        """Show one event. Unknown events are ignored, so the agent can add more later.
+
+        Args:
+            event: The event from the agent.
+        """
         if isinstance(event, TextDelta):
             self._stop_spinner()
             self._out.print(event.text, end="", markup=False, highlight=False, soft_wrap=True)
@@ -73,6 +88,7 @@ class Renderer:
             self._render_usage(event)
 
     def _show_spinner(self) -> None:
+        """Start the 'thinking…' spinner, or update its elapsed time."""
         if self._status is None:
             self._thinking_started = time.monotonic()
             self._status = Status("thinking…", console=self._err, spinner="dots")
@@ -82,27 +98,44 @@ class Renderer:
             self._status.update(f"thinking… {elapsed:.1f}s")
 
     def _stop_spinner(self) -> None:
+        """Stop the spinner, if it is running."""
         if self._status is not None:
             self._status.stop()
             self._status = None
             self._thinking_started = None
 
     def _end_text_line(self) -> None:
+        """Finish a half-printed answer line before other output."""
         if not self._text_ends_with_newline:
             self._out.print()
             self._text_ends_with_newline = True
 
     def _render_finished(self, event: ToolCallFinished) -> None:
+        """Show a ✓ or ✗ and the short summary of a finished tool call.
+
+        Args:
+            event: The finished call.
+        """
         mark = "[red]✗[/red]" if event.is_error else "[green]✓[/green]"
         self._err.print(f"  {mark}")
         for line in finished_lines(event.name, event.output, is_error=event.is_error):
             self._err.print(f"    [dim]{_escape(line)}[/dim]", highlight=False)
 
     def _render_notice(self, event: Notice) -> None:
+        """Show a notice in its level's colour.
+
+        Args:
+            event: The notice.
+        """
         style = {"info": "dim", "warning": "yellow", "error": "red"}[event.level]
         self._err.print(f"[{style}]{_escape(event.message)}[/{style}]")
 
     def _render_usage(self, event: TurnFinished) -> None:
+        """Show the token count, and a warning when the context is over 80% full.
+
+        Args:
+            event: The finished turn.
+        """
         if event.usage is None:
             return
         total = event.usage.prompt_tokens + event.usage.completion_tokens
@@ -119,11 +152,18 @@ def ask_permission(
     request: PermissionRequest,
     read: Callable[[str], str],
 ) -> Choice:
-    """Show the permission prompt and return the user's choice.
+    """Show the permission prompt and read the user's choice.
 
-    `read` is the input function (console.input or input). An answer that is not one of the
-    offered options asks again: it never allows and never denies. Only closed input (end of file)
-    and Ctrl+C deny.
+    Only the options the tool offers are shown and accepted. An answer that is not one of them
+    asks again: it never allows and never denies.
+
+    Args:
+        console: Where the prompt is shown.
+        request: What to ask about (summary, warning, note, preview, offered scopes).
+        read: The input function (`console.input` or `input`).
+
+    Returns:
+        The choice. Closed input (end of file) and Ctrl+C count as DENY.
     """
     console.print(f"  Allow? {_escape(request.summary)}", highlight=False)
     if request.warning:
@@ -163,7 +203,14 @@ def ask_permission(
 
 
 def _escape(text: str) -> str:
-    """Stop Rich from reading model or command text as markup."""
+    """Stop Rich from reading model or command text as markup.
+
+    Args:
+        text: Any text shown with markup enabled.
+
+    Returns:
+        The text with every '[' escaped.
+    """
     return text.replace("[", r"\[")
 
 
@@ -175,11 +222,19 @@ _BODY_SEPARATOR: str = "\n---\n"
 
 
 def finished_lines(name: str, output: str, *, is_error: bool = False) -> list[str]:
-    """The short summary shown under a finished tool call (T7). Pure: easy to snapshot-test.
+    """Build the short summary shown under a finished tool call (T7). Pure: easy to test.
 
-    Errors and unknown tools show the first lines of the output. Each known tool shows what the
-    user needs: read_file the line count, edit_file the diff (at most 15 lines), glob and grep the
-    count and the first 5 lines, web_search the titles, web_fetch the title and size.
+    Each known tool shows what the user needs: read_file the line count, edit_file the diff (at
+    most 15 lines), glob and grep the count and the first 5 lines, web_search the titles,
+    web_fetch the title and size.
+
+    Args:
+        name: The tool name.
+        output: The text the tool returned.
+        is_error: Whether the call failed.
+
+    Returns:
+        The summary lines. Errors and unknown tools show the first lines of the output.
     """
     lines = output.splitlines()
     if is_error or name not in _SUMMARISERS:
@@ -188,12 +243,30 @@ def finished_lines(name: str, output: str, *, is_error: bool = False) -> list[st
 
 
 def _first_lines(lines: list[str], limit: int) -> list[str]:
+    """Keep the first lines of a list.
+
+    Args:
+        lines: The lines.
+        limit: How many to keep.
+
+    Returns:
+        The kept lines, plus '(N more lines)' if any were cut.
+    """
     shown = lines[:limit]
     more = len(lines) - limit
     return [*shown, f"({more} more lines)"] if more > 0 else shown
 
 
 def _read_summary(output: str, lines: list[str]) -> list[str]:
+    """Summarise a read_file result.
+
+    Args:
+        output: The tool output.
+        lines: The output split into lines.
+
+    Returns:
+        ['read N lines'], or the first lines if the header is not recognised.
+    """
     match = _HEADER_RANGE_RE.search(lines[0]) if lines else None
     if match is None:
         return _first_lines(lines, PREVIEW_LINES)
@@ -203,6 +276,15 @@ def _read_summary(output: str, lines: list[str]) -> list[str]:
 
 
 def _edit_summary(output: str, lines: list[str]) -> list[str]:
+    """Summarise an edit_file result.
+
+    Args:
+        output: The tool output.
+        lines: The output split into lines.
+
+    Returns:
+        The 'edited …' line and the start of the diff.
+    """
     if not lines:
         return []
     body = lines[1:]  # the first line is "edited <path>: N replacement(s)"
@@ -210,6 +292,15 @@ def _edit_summary(output: str, lines: list[str]) -> list[str]:
 
 
 def _list_summary(output: str, lines: list[str]) -> list[str]:
+    """Summarise a glob or grep result.
+
+    Args:
+        output: The tool output.
+        lines: The output split into lines.
+
+    Returns:
+        'N results', the first results, and any '(N more …)' line.
+    """
     if output == "no matches":
         return ["no matches"]
     results = [line for line in lines if not _MORE_RE.match(line)]
@@ -218,6 +309,15 @@ def _list_summary(output: str, lines: list[str]) -> list[str]:
 
 
 def _search_summary(output: str, lines: list[str]) -> list[str]:
+    """Summarise a web_search result.
+
+    Args:
+        output: The tool output.
+        lines: The output split into lines.
+
+    Returns:
+        'N results:' and the titles, or the first lines if no numbered results are found.
+    """
     titles = [match.group(1) for line in lines if (match := _NUMBERED_RE.match(line))]
     if not titles:
         return _first_lines(lines, PREVIEW_LINES)
@@ -225,6 +325,15 @@ def _search_summary(output: str, lines: list[str]) -> list[str]:
 
 
 def _fetch_summary(output: str, lines: list[str]) -> list[str]:
+    """Summarise a web_fetch result.
+
+    Args:
+        output: The tool output.
+        lines: The output split into lines (unused).
+
+    Returns:
+        ['<title> · N characters'].
+    """
     title = _TITLE_RE.search(output)
     position = output.find(_BODY_SEPARATOR)
     body = output[position + len(_BODY_SEPARATOR) :] if position >= 0 else output

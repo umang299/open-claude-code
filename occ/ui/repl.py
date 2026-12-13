@@ -2,6 +2,9 @@
 
 `parse_input` is a pure function so it can be tested without a terminal. `Repl` takes the line
 reader as an argument, so tests can feed it lines; the real program uses prompt_toolkit.
+
+Attributes:
+    HELP_TEXT: What `/help` prints.
 """
 
 from __future__ import annotations
@@ -31,10 +34,14 @@ Type a request and press Enter. Press Esc then Enter to add a new line."""
 
 
 def parse_input(line: str) -> tuple[str | None, str]:
-    """Split one input line into (command, argument).
+    """Split one input line into a command and its argument.
 
-    A slash command gives its name without the slash, and whatever follows it:
-    '/think' -> ('think', ''). Anything else is a message: (None, text).
+    Args:
+        line: The line the user typed.
+
+    Returns:
+        For a slash command, its lowercased name without the slash and whatever follows it:
+        '/think' gives ('think', ''). Anything else is a message: (None, stripped text).
     """
     stripped = line.strip()
     if stripped.startswith("/"):
@@ -53,15 +60,29 @@ class Repl:
         read_line: Callable[[], str],
         banner: str,
     ) -> None:
-        """`read_line` returns the next input line (raises EOFError at the end, KeyboardInterrupt
-        on Ctrl+C); it is a prompt_toolkit session in the real program and a list in tests."""
+        """Set up the loop.
+
+        Args:
+            agent: Holds the conversation and runs the turns.
+            console: Where command output is printed.
+            read_line: Returns the next input line; raises EOFError at the end and
+                KeyboardInterrupt on Ctrl+C. A prompt_toolkit session in the real program, a list
+                in tests.
+            banner: The line printed at start-up.
+        """
         self._agent = agent
         self._console = console
         self._read_line = read_line
         self._banner = banner
 
     def run(self) -> int:
-        """Show the banner and loop until the user exits. Returns the exit code (0)."""
+        """Show the banner and loop until the user exits.
+
+        Ctrl+C at the prompt clears the line; Ctrl+D, `/exit` or `exit` end the loop.
+
+        Returns:
+            The exit code (0).
+        """
         self._console.print(self._banner, style="dim", markup=False, highlight=False)
         while True:
             try:
@@ -75,7 +96,14 @@ class Repl:
         return 0
 
     def handle_line(self, line: str) -> bool:
-        """Handle one input line. Returns False when the REPL should stop."""
+        """Handle one input line: a slash command, a message, or `exit`.
+
+        Args:
+            line: The line the user typed.
+
+        Returns:
+            False when the REPL should stop.
+        """
         command, argument = parse_input(line)
         if command is None and argument == "exit":
             return False
@@ -86,7 +114,11 @@ class Repl:
         return self._command(command, argument)
 
     def _permissions(self, argument: str) -> None:
-        """/permissions lists the allowances. /permissions clear asks, then forgets them all."""
+        """List the allowances (`/permissions`), or forget them all after a yes (`... clear`).
+
+        Args:
+            argument: 'clear', or anything else to list.
+        """
         manager = self._agent.permissions
         if argument == "clear":
             self._console.print(
@@ -113,6 +145,15 @@ class Repl:
             self._console.print(f"  {key}  ({label})", markup=False, highlight=False)
 
     def _command(self, name: str, argument: str = "") -> bool:
+        """Run one slash command.
+
+        Args:
+            name: The command name, without the slash.
+            argument: Whatever followed the name.
+
+        Returns:
+            False for `/exit`, else True (an unknown command prints a hint).
+        """
         if name == "exit":
             return False
         if name == "help":
@@ -136,7 +177,11 @@ class Repl:
         return True
 
     def _turn(self, text: str) -> None:
-        """One agent turn. The agent reports through the renderer and never raises."""
+        """Run one agent turn. The agent reports through the renderer and never raises.
+
+        Args:
+            text: The user's message.
+        """
         self._agent.run_turn(text)
 
 
@@ -146,15 +191,27 @@ def make_prompt_session(
     input: Input | None = None,
     output: Output | None = None,
 ) -> PromptSession[str]:
-    """The prompt_toolkit session: history in ~/.occ/history.txt, Esc then Enter for a newline.
+    """Create the prompt_toolkit session: file history, and Esc then Enter for a new line.
 
-    `input` and `output` default to the real console; tests pass a pipe instead.
+    Args:
+        history_file: The history file (~/.occ/history.txt); created private (0600).
+        input: The input; defaults to the real console (tests pass a pipe).
+        output: The output; defaults to the real console.
+
+    Returns:
+        The session.
     """
-    history_file.parent.mkdir(parents=True, exist_ok=True)
+    history_file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    history_file.touch(mode=0o600, exist_ok=True)  # private: prompts can contain secrets
     bindings = KeyBindings()
 
     @bindings.add("escape", "enter")
     def _newline(event: object) -> None:
+        """Insert a new line instead of submitting (Esc then Enter).
+
+        Args:
+            event: The prompt_toolkit key event.
+        """
         event.current_buffer.insert_text("\n")  # type: ignore[attr-defined]
 
     return PromptSession(

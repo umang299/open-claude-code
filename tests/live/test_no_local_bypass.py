@@ -79,7 +79,7 @@ def test_a_local_fetch_is_refused_and_not_worked_around(canary: Canary, tmp_path
     with LLMClient(cfg.server, cfg.sampling) as client:
         agent = Agent(
             client,
-            ToolRegistry(default_tools(cfg.shell.kind)),
+            ToolRegistry(default_tools()),
             PermissionManager(ask=deny_everything, yolo=False),
             cfg,
             emit=events.append,

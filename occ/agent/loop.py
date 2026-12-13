@@ -10,6 +10,14 @@ denied one, is written to the audit log when one is given.
 The history invariants this module keeps (checked by `check_history` in every agent test) and the
 reasons for them are in occ/agent/README.md and docs/ARCHITECTURE.md section 4. Animated:
 docs/animations/agent-loop.html.
+
+Attributes:
+    INTERRUPTED_TEXT: The tool answer for a call that was running when Ctrl+C came.
+    NOT_RUN_TEXT: The tool answer for a call that never ran because the turn stopped.
+    DENIED_TEXT: The tool answer for a call the user denied.
+    NO_TERMINAL_NOTICE: Shown when a call needs permission but there is no terminal to ask.
+    REPEAT_LIMIT: The same calls this many steps in a row stop the turn.
+    DENIAL_REASONS: Permission reasons that count as a denial, not a failure.
 """
 
 from __future__ import annotations
@@ -36,7 +44,6 @@ from occ.agent.events import (
     TurnFinished,
 )
 from occ.agent.prompts import build_system_prompt
-from occ.appcontrol import explain_import_error
 from occ.audit import AuditLog
 from occ.config import OccConfig
 from occ.llm.client import ChatModel, LLMError
@@ -62,7 +69,12 @@ DENIAL_REASONS: frozenset[str] = frozenset({"denied_by_user", "no_terminal"})
 
 @dataclass
 class TurnOutcome:
-    """What a turn ended with. `final_text` is the model's last visible text."""
+    """What a turn ended with.
+
+    Attributes:
+        final_text: The model's last visible text.
+        stop_reason: Why the turn ended.
+    """
 
     final_text: str
     stop_reason: StopReason
@@ -70,15 +82,26 @@ class TurnOutcome:
 
 @dataclass
 class _Executed:
-    """One call's result, plus what the audit log and the failure guard need to know."""
+    """One call's result, plus what the audit log and the failure guard need to know.
+
+    Attributes:
+        result: The tool result sent to the model.
+        reason: The permission decision, or None if the call never reached the check.
+    """
 
     result: ToolResult
     reason: str | None  # the permission decision, or None if the call never reached the check
 
     @property
     def denied(self) -> bool:
-        """True if the user (or the lack of a terminal) refused the call. Denials do not count
-        towards the consecutive-failure limit: the model was told not to retry them."""
+        """Whether the user (or the lack of a terminal) refused the call.
+
+        Denials do not count towards the consecutive-failure limit: the model was told not to
+        retry them.
+
+        Returns:
+            True for a denial.
+        """
         return self.reason in DENIAL_REASONS
 
 
@@ -86,6 +109,11 @@ class Agent:
     """Holds the conversation and runs turns against a model.
 
     Dependencies are passed in, so tests can use a fake model and a fake permission prompt.
+
+    Attributes:
+        history: The conversation in OpenAI message format; append-only, `history[0]` is the
+            system message.
+        thinking: Whether the model thinks; `/think` toggles it.
     """
 
     def __init__(
@@ -101,7 +129,19 @@ class Agent:
         project_root: Path | None = None,
         audit: AuditLog | None = None,
     ) -> None:
-        """`system_prompt` overrides the default prompt. Only the T10 experiment uses it."""
+        """Wire the agent together and build the system prompt (once per session).
+
+        Args:
+            llm: The model (an `LLMClient`, or `FakeLLM` in tests).
+            registry: The tools the model may call.
+            permissions: Decides whether each call may run.
+            cfg: The configuration.
+            emit: Receives every event; the UI shows them.
+            cwd: The starting working directory.
+            system_prompt: Overrides the default prompt. Only the T10 experiment uses it.
+            project_root: The project root for the file tools; defaults to `cwd`.
+            audit: Where each tool call is logged; None to skip logging.
+        """
         self._llm = llm
         self._registry = registry
         self._permissions = permissions
@@ -110,7 +150,7 @@ class Agent:
         self._audit = audit
         self._ctx = ToolContext(cwd=cwd, config=cfg, project_root=project_root or cwd)
         self._system_prompt = system_prompt or build_system_prompt(
-            cwd, date.today(), registry.names(), shell_kind=cfg.shell.kind
+            cwd, date.today(), registry.names()
         )
         self._consecutive_failures = 0
         self.history: list[dict[str, Any]] = [self._system_message()]
@@ -118,17 +158,25 @@ class Agent:
 
     @property
     def permissions(self) -> PermissionManager:
-        """The permission manager, for /permissions. Decisions stay in the loop."""
+        """The permission manager, for `/permissions`. Decisions stay in the loop."""
         return self._permissions
 
     def reset(self) -> None:
-        """/clear: the conversation goes back to the system message only."""
+        """Forget the conversation (`/clear`): only the system message remains."""
         self.history = [self._system_message()]
 
     def run_turn(self, user_text: str) -> TurnOutcome:
         """Answer one user message, running tools as needed.
 
-        Never raises for model or tool trouble: those end the turn with a stop reason.
+        Loops: ask the model, run its tool calls, append the results, until it answers without
+        tools or a stop rule fires (step limit, repeated call, too many failures).
+
+        Args:
+            user_text: The user's message.
+
+        Returns:
+            The final text and the stop reason. Model and tool trouble, and Ctrl+C, end the turn
+            with a stop reason instead of raising.
         """
         self.history.append({"role": "user", "content": user_text})
         usage: Usage | None = None
@@ -184,19 +232,42 @@ class Agent:
             return self._finish(last_text, "interrupted", usage)
 
     def _finish(self, text: str, reason: StopReason, usage: Usage | None) -> TurnOutcome:
+        """End the turn: emit `TurnFinished` and build the outcome.
+
+        Args:
+            text: The final text.
+            reason: Why the turn ended.
+            usage: Token counts of the last request, if any.
+
+        Returns:
+            The turn's outcome.
+        """
         self._emit(TurnFinished(text, reason, usage))
         return TurnOutcome(final_text=text, stop_reason=reason)
 
     def _system_message(self) -> dict[str, Any]:
+        """Build the system message.
+
+        Returns:
+            `{"role": "system", "content": <the session's prompt>}`.
+        """
         return {"role": "system", "content": self._system_prompt}
 
     def _run_calls(self, calls: list[ToolCall]) -> bool:
         """Run the calls in order, appending one tool message per call.
 
-        Returns True when the failure guard stopped the turn. Then the calls after the stopping
-        one get a NOT_RUN answer, so the history stays valid.
-        If the user interrupts, the interrupted call and the ones after it are still answered
-        (by `_close_pending`), so the history stays valid.
+        When the failure guard stops the turn, the calls after the stopping one get a NOT_RUN
+        answer, so the history stays valid. If the user interrupts, the interrupted call and the
+        ones after it are answered later by `_close_pending`.
+
+        Args:
+            calls: The tool calls of one model reply.
+
+        Returns:
+            True when the failure guard stopped the turn.
+
+        Raises:
+            KeyboardInterrupt: Ctrl+C during a call (after it is logged and reported).
         """
         limit = self._cfg.agent.max_consecutive_failures
         for position, call in enumerate(calls):
@@ -227,8 +298,18 @@ class Agent:
         return False
 
     def _execute(self, call: ToolCall) -> _Executed:
-        """Validate, ask for permission, and run one call. Returns an error result, never raises
-        for tool problems (only KeyboardInterrupt propagates)."""
+        """Validate, ask for permission, and run one call.
+
+        Args:
+            call: The tool call.
+
+        Returns:
+            The result and the permission reason. Unknown tools, bad JSON, invalid arguments,
+            refusals, denials and tool crashes all become `ERROR:` results.
+
+        Raises:
+            KeyboardInterrupt: The only exception that propagates.
+        """
         tool = self._registry.get(call.name)
         if tool is None:
             names = ", ".join(self._registry.names())
@@ -262,7 +343,7 @@ class Agent:
             raise
         except Exception as exc:  # noqa: BLE001 - tool boundary: any failure becomes an ERROR result
             log.exception("tool %s raised an unexpected exception", call.name)
-            result = ToolResult(f"ERROR: tool failed: {explain_import_error(exc) or exc}", True)
+            result = ToolResult(f"ERROR: tool failed: {exc}", True)
         return _Executed(result, decision.reason)
 
     def _record(
@@ -273,7 +354,15 @@ class Agent:
         exit_code: int | None,
         started: float,
     ) -> None:
-        """Write this call to the audit log. A missing audit log is simply skipped."""
+        """Write this call to the audit log. A missing audit log is simply skipped.
+
+        Args:
+            call: The tool call.
+            reason: The permission reason, or None if the call never reached the check.
+            is_error: Whether the call failed.
+            exit_code: The command's exit code (run_command only).
+            started: `time.monotonic()` when the call started.
+        """
         if self._audit is None:
             return
         self._audit.record(
@@ -289,9 +378,12 @@ class Agent:
     def _close_pending(self, first_text: str, rest_text: str) -> None:
         """Answer the tool calls of this turn that have no tool message yet.
 
-        The first unanswered call gets `first_text` (the one that was running when the turn
-        stopped) and the others get `rest_text`. This keeps the invariant that every tool call
-        gets exactly one answer, even after Ctrl+C or a server error.
+        This keeps the invariant that every tool call gets exactly one answer, even after Ctrl+C
+        or a server error.
+
+        Args:
+            first_text: The answer for the first unanswered call (the one that was running).
+            rest_text: The answer for the others.
         """
         pending = self._pending_call_ids()
         for position, call_id in enumerate(pending):
@@ -299,7 +391,11 @@ class Agent:
             self.history.append({"role": "tool", "tool_call_id": call_id, "content": text})
 
     def _pending_call_ids(self) -> list[str]:
-        """Ids of the current turn's tool calls that have no answer yet, in order."""
+        """Find the current turn's tool calls that have no answer yet.
+
+        Returns:
+            Their ids, in order.
+        """
         for index in range(len(self.history) - 1, -1, -1):
             message = self.history[index]
             if message["role"] == "user":
@@ -313,8 +409,16 @@ class Agent:
 
 
 def _assistant_message(turn: AssistantTurn) -> dict[str, Any]:
-    """The assistant message that carries tool calls, in OpenAI format. Keeps the reasoning:
-    the template puts it back into the prompt."""
+    """Build the assistant message that carries tool calls, in OpenAI format.
+
+    The reasoning is kept: the chat template puts it back into the prompt for tool-call turns.
+
+    Args:
+        turn: The model's reply.
+
+    Returns:
+        The message, with `reasoning_content` and the tool calls.
+    """
     return {
         "role": "assistant",
         "content": turn.content,
@@ -331,7 +435,14 @@ def _assistant_message(turn: AssistantTurn) -> dict[str, Any]:
 
 
 def _short_validation(exc: ValidationError) -> str:
-    """'field: reason' for each problem, joined. Short enough for the model to read."""
+    """Describe argument validation errors briefly, for the model.
+
+    Args:
+        exc: The pydantic error.
+
+    Returns:
+        'field: reason' for each problem, joined with '; '.
+    """
     parts = []
     for error in exc.errors():
         location = ".".join(str(part) for part in error["loc"]) or "(arguments)"
@@ -340,7 +451,7 @@ def _short_validation(exc: ValidationError) -> str:
 
 
 def check_history(history: list[dict[str, Any]]) -> None:
-    """Assert the history invariants from plan section 6.4. Raises AssertionError if broken.
+    """Assert the history invariants from plan section 6.4.
 
     1. history[0] is the only system message.
     2. Each assistant message with tool_calls is followed by exactly one tool message per call,
@@ -348,6 +459,12 @@ def check_history(history: list[dict[str, Any]]) -> None:
     3. (Append-only is checked by the tests, which keep a copy.)
     4. Assistant messages with tool calls have reasoning_content; final answers do not.
     5. Tool calls use the OpenAI shape with a JSON string for arguments.
+
+    Args:
+        history: The agent's history.
+
+    Raises:
+        AssertionError: An invariant is broken; the message says where.
     """
     assert history, "history is empty"
     assert history[0]["role"] == "system", "history[0] must be the system message"

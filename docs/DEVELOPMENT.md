@@ -1,32 +1,35 @@
 # Development guide
 
 **Written for:** a developer about to change occ. It covers the everyday commands, the conventions
-the code follows, recipes for common changes, how to debug a bad run, and the Windows details that
-have already cost days. Read [ARCHITECTURE.md](ARCHITECTURE.md) first for the big picture.
+the code follows, recipes for common changes, how to debug a bad run, and the Linux details behind
+`run_command`. Read [ARCHITECTURE.md](ARCHITECTURE.md) first for the big picture.
 
 ---
 
 ## 1. Everyday commands
 
-All commands run from the repo root. **Always use `python -m …`**, never the `.exe` launchers
-(Windows Smart App Control may block them; see [SECURITY.md §7](SECURITY.md#7-windows-smart-app-control)).
+All commands run from the repo root, on Linux (or inside WSL2).
 
-```powershell
-.\.venv\Scripts\Activate.ps1                    # once per terminal
+```bash
+source .venv/bin/activate                       # once per terminal
 
-.\scripts\start_server.ps1                      # the model server, in its own terminal
-python -m occ                                   # the REPL
-python -m occ -p "question" [--yolo] [--no-think] [--base-url URL]
+scripts/start_server.sh                         # the model server, in its own terminal
+occ                                             # the REPL (or: python -m occ)
+occ -p "question" [--yolo] [--no-think] [--base-url URL]
 
 python -m pytest                                # fast unit tests: < 15 s, no server, no real shells
-$env:OCC_SLOW = "1"; python -m pytest           # + tests that start real PowerShell / Git Bash
-$env:OCC_LIVE = "1"; python -m pytest -m live   # + tests against the running server
+OCC_SLOW=1 python -m pytest                     # + tests that start real bash processes
+OCC_LIVE=1 python -m pytest -m live             # + tests against the running server
 python -m ruff format .
 python -m ruff check .
 
-python scripts\token_budget.py                  # prompt and schema token counts (server must run)
+python scripts/token_budget.py                  # prompt and schema token counts (server must run)
 python -m evals.run --variant NAME --runs 5     # the eval suite (server + web; ~1 h for 16×5)
 ```
+
+**WSL2 note:** keep the checkout on the Linux file system. If you also open it from Windows tools
+through `\\wsl.localhost\…`, edits made there can drop the executable bit of `scripts/*.sh`
+(`chmod +x scripts/*.sh` restores it), and Windows git needs `safe.directory` for the share.
 
 First-time setup (llama.cpp, model, venv, API key) is in the root [README](../README.md#1-one-time-setup).
 Install in editable mode with the dev tools: `python -m pip install -e ".[dev]"`.
@@ -84,7 +87,7 @@ Details and fixtures: [tests/README.md](../tests/README.md). In short:
 | Kind | Where | Runs by default? | What it needs |
 |---|---|---|---|
 | Unit | `tests/unit/` | yes (< 15 s total) | nothing |
-| Slow | `tests/unit/`, marked `@pytest.mark.slow` | only with `OCC_SLOW=1` | real PowerShell / Git Bash |
+| Slow | `tests/unit/`, marked `@pytest.mark.slow` | only with `OCC_SLOW=1` | real bash processes |
 | Live | `tests/live/`, marked `@pytest.mark.live` | only with `OCC_LIVE=1` | the server running |
 | Evals | `evals/` (not pytest) | manual | server, web, ~1 hour |
 
@@ -92,8 +95,10 @@ Details and fixtures: [tests/README.md](../tests/README.md). In short:
   `tests/conftest.py`, and finish with `check_history(agent.history)`.
 - HTTP tests use [respx](https://lundberg.github.io/respx/) to fake the server.
 - Test names say the behaviour: `test_timeout_kills_process_tree`, not `test_shell_3`.
-- A Windows-only behaviour (Ctrl+C, process trees) needs a **real** process test, not a mock: the
-  Phase 1 Ctrl+C bug passed a mocked test for a whole phase.
+- Process behaviour (Ctrl+C, timeouts, killing the tree) needs a **real** process test, not a mock:
+  the Phase 1 Ctrl+C bug passed a mocked test for a whole phase.
+- Tests run with an empty temporary `HOME` (autouse fixture in `conftest.py`), so they never touch
+  your real `~/.occ`; live tests are the exception.
 
 ---
 
@@ -129,16 +134,16 @@ Details and fixtures: [tests/README.md](../tests/README.md). In short:
 ### Add a risky pattern
 1. Add a regex to `RISKY_PATTERNS` in `occ/permissions.py` (case-insensitive; matched against the
    whole command).
-2. Test that it triggers, and that `ls` / `Get-ChildItem` still do not.
+2. Test that it triggers, and that ordinary look-alikes (`rm file`, `chmod +x`) still do not
+   (`tests/unit/test_closeout.py` has both lists).
 
 ### Add a dependency
-1. It must be **pure Python** (a `py3-none-any` wheel). Check with
+1. Prefer **pure Python** (a `py3-none-any` wheel). Check with
    `python -m pip download --no-deps --only-binary=:all: <name>`.
-2. Otherwise, get approval, and show it loads under Smart App Control on this machine.
-3. Add it to `pyproject.toml` and to `tests/unit/test_dependencies_load.py`.
+2. Add it to `pyproject.toml` and to `tests/unit/test_dependencies_load.py`.
 
 ### Change the system prompt or a tool description
-1. Edit, then `python scripts\token_budget.py` (server running).
+1. Edit, then `python scripts/token_budget.py` (server running).
 2. Re-run the evals as a new variant and compare with `phase2-final`
    ([evals/README.md](../evals/README.md)). Keep the change only if it helps.
 
@@ -168,25 +173,24 @@ error message.
 
 ---
 
-## 6. Windows gotchas
+## 6. Process and file gotchas
 
 Each of these was learned the hard way; the fix lives in the code, and the reason in its docstring.
+(The Windows-only ones are in the Phase 1 and 2 reports.)
 
 | Gotcha | Symptom | What the code does |
 |---|---|---|
-| **Ctrl+C cannot interrupt `Popen.communicate()` / `Thread.join()` on Windows** (Python 3.12) | Ctrl+C waits until the command finishes | `wait_until()` in `occ/tools/shell.py`: poll + `time.sleep(0.1)`, which *can* be interrupted. 🎬 [animation](animations/process-tree.html) |
-| **`taskkill /T` misses Git Bash children** (MSYS fork breaks the parent-id chain) | A timed-out `sleep` survives and keeps the pipe open | Every shell runs in a **Windows job object** (`occ/tools/winjob.py`), terminated on timeout or Ctrl+C. → [Microsoft: Job Objects](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects) |
-| **Windows argument quoting mangles model-written commands** | Quotes and newlines arrive broken | PowerShell: `-EncodedCommand` (UTF-16LE, base64). Bash: the script is written to a temp `.sh` file. → [about_PowerShell_exe](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_powershell_exe) |
-| **PowerShell writes errors as CLIXML when stderr is redirected** | The model reads XML instead of the error | The wrapper merges `2>&1` inside a script block; `_clixml_to_text` cleans the rest |
-| **Progress records** also come out as CLIXML | Noise in the output | `$ProgressPreference = 'SilentlyContinue'` in the wrapper |
-| **A command waiting for input hangs forever** | `Read-Host`, a bare `python` | `stdin=DEVNULL`: the command gets end-of-input |
-| **The working directory must persist between calls** | `cd` has no effect on the next call | The wrapper prints `__OCC_CWD__=<path>` (`pwd -W` in Git Bash); occ reads it into `ctx.cwd` |
-| **Files are CRLF, the model writes LF** | Edits would rewrite every line | `read_text`/`write_text` normalise to `\n` and write back in the file's own style (and keep a BOM) |
-| **Paths are case-insensitive** | `D:\Proj` vs `d:\proj` fail a containment check | `os.path.normcase` before comparing |
-| **`Tee-Object` writes UTF-16 in PowerShell 5.1** | Logs unreadable as UTF-8 | `start_server.ps1` writes its log with a UTF-8 `StreamWriter` |
-| **Output redirected to a file is not UTF-8** | `occ -p … > out.txt` garbles characters | `_configure_streams()` in `cli.py` reconfigures stdout/stderr |
-| **Smart App Control** | "An Application Control policy has blocked this file" | `python -m occ`; no native dependencies; `occ/appcontrol.py` explains the error |
-| **`printf` / `echo -e` turn `\t` into a tab** | A test input `C:\temp` arrived as `C:<tab>emp` (Phase 2 demo) | Use single quotes or a file when piping Windows paths into tests |
+| **The terminal's Ctrl+C goes to the whole foreground process group** | The command gets SIGINT too, and may ignore it or half-exit | Each command runs in its own session (`start_new_session=True`); only occ sees Ctrl+C, and it kills the command on purpose (`occ/tools/proctree.py`) |
+| **Killing the shell does not kill its children** | A timed-out `sleep 300 &` survives and keeps the output pipe open | `ProcessTree.terminate()`: snapshot the process group, session and `/proc` descendants (catches `setsid` children), `SIGTERM`, then `SIGKILL` after 2 s |
+| **A command in its own session no longer gets SIGHUP** | Closing the terminal would leave it running | `install_exit_handlers()`: `SIGTERM`, `SIGHUP` and `atexit` kill running commands |
+| **A command waiting for input hangs forever** | `read`, a bare `python`, a `sudo` password prompt | `stdin=DEVNULL`, and no controlling terminal: reads get end-of-input, `/dev/tty` fails |
+| **One argument may not exceed 128 KiB** (`MAX_ARG_STRLEN`) | A long heredoc in `bash -c` fails with "Argument list too long" | The script is written to a temp `.sh` file (0600) instead |
+| **The working directory must persist between calls** | `cd` has no effect on the next call | The wrapper prints `__OCC_CWD__=$(pwd -P)`; occ reads it into `ctx.cwd` (`pwd -W` only exists in Git Bash) |
+| **`CREATE_NEW_PROCESS_GROUP` exists only on Windows** | `AttributeError` on every command | Not used any more; `test_the_shell_starts_in_its_own_session_without_windows_flags` guards it |
+| **Files may be CRLF, the model writes LF** | Edits would rewrite every line | `read_text`/`write_text` normalise to `\n` and write back in the file's own style (and keep a BOM); `.gitattributes` keeps the CRLF eval fixture byte for byte |
+| **Paths are case-sensitive; a backslash is a file-name character** | `..\x` is not a parent path | Paths are compared as resolved, without case folding |
+| **A non-UTF-8 locale** (`LANG=C` in a container) | `occ -p … > out.txt` garbles characters | `_configure_streams()` in `cli.py` reconfigures stdout/stderr |
+| **Command lines are public** (`ps -ef`) | A key passed as `--api-key` is readable by any local process | `start_server.sh` uses `--api-key-file` |
 
 ---
 

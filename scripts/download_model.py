@@ -12,6 +12,13 @@ No token is needed (the model is public). Never add one to this file.
 Usage (from the repo root):
     python scripts/download_model.py                              # Q8_0 (default)
     python scripts/download_model.py --filename MiniCPM5-2B-Q4_K_M.gguf
+
+Attributes:
+    REPO_ID: The Hugging Face repository.
+    DEFAULT_FILENAME: The GGUF file downloaded by default.
+    REPO_ROOT: The repository root.
+    MODELS_DIR: Where models are saved (.local/models).
+    HASH_CHUNK_BYTES: Read size while hashing.
 """
 
 from __future__ import annotations
@@ -40,7 +47,14 @@ HASH_CHUNK_BYTES: int = 16 * 1024 * 1024
 
 
 def sha256_of_file(path: Path) -> str:
-    """Return the hex SHA-256 of a file, read in chunks so large files fit in memory."""
+    """Hash a file, reading it in chunks so large files fit in memory.
+
+    Args:
+        path: The file.
+
+    Returns:
+        The hex SHA-256.
+    """
     digest = hashlib.sha256()
     with path.open("rb") as handle:
         while chunk := handle.read(HASH_CHUNK_BYTES):
@@ -49,7 +63,14 @@ def sha256_of_file(path: Path) -> str:
 
 
 def expected_sha256(filename: str) -> str | None:
-    """Return the SHA-256 the Hub records for ``filename``, or None if it cannot be read."""
+    """Ask the Hub for the SHA-256 it records for a file. Problems are printed, not raised.
+
+    Args:
+        filename: The file name in the repository.
+
+    Returns:
+        The recorded hex SHA-256, or None if it cannot be read.
+    """
     try:
         infos = HfApi().get_paths_info(REPO_ID, [filename], expand=True)
     except Exception as exc:  # noqa: BLE001 - network/API problems are reported, not fatal
@@ -66,7 +87,14 @@ def expected_sha256(filename: str) -> str | None:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    """Parse command-line arguments."""
+    """Parse command-line arguments.
+
+    Args:
+        argv: The arguments; None means `sys.argv[1:]`.
+
+    Returns:
+        The parsed options (`filename`).
+    """
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument(
         "--filename",
@@ -77,7 +105,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Download, size-check and hash-verify the model file. Returns the process exit code."""
+    """Download, size-check and hash-verify the model file.
+
+    Args:
+        argv: The arguments; None means `sys.argv[1:]`.
+
+    Returns:
+        The exit code: 0 on success (or when no expected hash is available), 1 on a download
+        failure or a hash mismatch.
+    """
     args = parse_args(argv)
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
 

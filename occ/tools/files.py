@@ -11,6 +11,20 @@ Rules that every tool here follows:
   - line endings and encoding (UTF-8, UTF-8 with BOM, or cp1252) are kept when a file is changed.
 
 Tools never raise for expected problems: they return an ERROR result the model can act on.
+
+Attributes:
+    SKIP_DIRS: Folders glob and grep never descend into.
+    PROTECTED_DIRS: Project folders whose changes always ask, with a warning.
+    BINARY_SNIFF_BYTES: How much of a file is checked for a NUL byte.
+    GREP_MAX_FILE_BYTES: Larger files are skipped by grep.
+    GLOB_LIMIT: Most paths glob returns.
+    GREP_LIMIT: Most matches grep returns.
+    GREP_LINE_CHARS: Matching lines are cut to this length.
+    NEW_FILE_PREVIEW_LINES: Lines of a new file shown in the permission prompt.
+    DIFF_LINES: Diff lines shown in the prompt and the edit result.
+    PROTECTED_WARNING: The warning for a path in a protected folder.
+    NEW_FILE_ENCODING: How a new file is written: UTF-8, no BOM, LF.
+    FILE_TOOLS: The tool classes this module provides, in the order the model sees them.
 """
 
 from __future__ import annotations
@@ -48,14 +62,24 @@ PROTECTED_WARNING: str = "this path is in a protected folder (.occ, .git or .ven
 
 @dataclass(frozen=True)
 class Encoding:
-    """How a text file is stored: its codec, whether it starts with a BOM, and its line endings."""
+    """How a text file is stored.
+
+    Attributes:
+        name: The codec: "utf-8" or "cp1252".
+        bom: Whether the file starts with a UTF-8 byte order mark.
+        crlf: Whether lines end in CRLF (Windows style) rather than LF.
+    """
 
     name: str  # "utf-8" or "cp1252"
     bom: bool
     crlf: bool
 
     def describe(self) -> str:
-        """For the read_file header, e.g. 'utf-8 with BOM, CRLF'."""
+        """Describe the encoding for the read_file header.
+
+        Returns:
+            For example 'utf-8 with BOM, CRLF'.
+        """
         bom = " with BOM" if self.bom else ""
         return f"{self.name}{bom}, {'CRLF' if self.crlf else 'LF'}"
 
@@ -64,7 +88,15 @@ NEW_FILE_ENCODING: Encoding = Encoding("utf-8", bom=False, crlf=False)
 
 
 def resolve_path(text: str, ctx: ToolContext) -> Path:
-    """A relative path is taken from the cwd, then resolve()d (so '..' and symlinks are real)."""
+    """Turn a path the model wrote into a real absolute path.
+
+    Args:
+        text: A path, relative to the session's cwd or absolute.
+        ctx: The session context.
+
+    Returns:
+        The resolved path, so '..' and symlinks are followed before any containment check.
+    """
     candidate = Path(text)
     if not candidate.is_absolute():
         candidate = ctx.cwd / candidate
@@ -72,35 +104,74 @@ def resolve_path(text: str, ctx: ToolContext) -> Path:
 
 
 def _is_within(path: Path, root: Path) -> bool:
-    """True if path is root or inside it. Case-insensitive on Windows (normcase)."""
-    target = Path(os.path.normcase(str(path)))
-    base = Path(os.path.normcase(str(root)))
-    return target == base or target.is_relative_to(base)
+    """Check whether a path is a folder or inside it. Case-sensitive, like the file system.
+
+    Args:
+        path: A resolved path.
+        root: A resolved folder.
+
+    Returns:
+        True if `path` is `root` or inside it.
+    """
+    return path == root or path.is_relative_to(root)
 
 
 def inside_project(path: Path, ctx: ToolContext) -> bool:
-    """True if the resolved path is inside the project root."""
+    """Check whether a resolved path is inside the project root.
+
+    Args:
+        path: A resolved path.
+        ctx: The session context.
+
+    Returns:
+        True if inside the project.
+    """
     assert ctx.project_root is not None
     return _is_within(path, ctx.project_root.resolve())
 
 
 def is_protected(path: Path, ctx: ToolContext) -> bool:
-    """True if the path is inside the project's .occ, .git or .venv folder."""
+    """Check whether a path is inside the project's .occ, .git or .venv folder.
+
+    Args:
+        path: A resolved path.
+        ctx: The session context.
+
+    Returns:
+        True if it is in a protected folder.
+    """
     assert ctx.project_root is not None
     root = ctx.project_root.resolve()
     return any(_is_within(path, root / name) for name in PROTECTED_DIRS)
 
 
 def is_binary(path: Path) -> bool:
-    """True if the first 8 KB contain a NUL byte."""
+    """Check whether a file looks binary.
+
+    Args:
+        path: The file.
+
+    Returns:
+        True if its first 8 KB contain a NUL byte.
+    """
     with path.open("rb") as handle:
         return b"\x00" in handle.read(BINARY_SNIFF_BYTES)
 
 
 def read_text(path: Path) -> tuple[str, Encoding]:
-    """Read a text file. Returns the text with '\\n' line endings, and how the file was stored.
+    """Read a text file, normalising its line endings.
 
-    Tries UTF-8 (with or without BOM), then cp1252. Raises ValueError if neither decodes.
+    Tries UTF-8 (with or without BOM), then cp1252.
+
+    Args:
+        path: The file.
+
+    Returns:
+        The text with LF line endings, and how the file was stored.
+
+    Raises:
+        OSError: The file cannot be read.
+        ValueError: The bytes decode as neither UTF-8 nor cp1252.
     """
     raw = path.read_bytes()
     bom = raw.startswith(codecs.BOM_UTF8)
@@ -116,9 +187,16 @@ def read_text(path: Path) -> tuple[str, Encoding]:
 
 
 def write_text(path: Path, text: str, like: Encoding | None) -> None:
-    """Write text (with '\\n' line endings) in the style of `like`; a new file is UTF-8, LF.
+    """Write text in a file's own style. Parent folders are created.
 
-    Raises ValueError if the text cannot be stored in the file's encoding.
+    Args:
+        path: The file.
+        text: The text, with LF line endings.
+        like: The encoding, BOM and line endings to use; None for a new file (UTF-8, LF).
+
+    Raises:
+        OSError: The file cannot be written.
+        ValueError: The text has characters the file's encoding cannot store.
     """
     enc = like or NEW_FILE_ENCODING
     if enc.crlf:
@@ -134,7 +212,15 @@ def write_text(path: Path, text: str, like: Encoding | None) -> None:
 
 
 def display_path(path: Path, ctx: ToolContext) -> str:
-    """The path as shown to the model: relative to the project root when inside it."""
+    """Format a path for the model.
+
+    Args:
+        path: A resolved path.
+        ctx: The session context.
+
+    Returns:
+        The path relative to the project root when inside it ('.' for the root), else absolute.
+    """
     assert ctx.project_root is not None
     root = ctx.project_root.resolve()
     if _is_within(path, root):
@@ -144,16 +230,38 @@ def display_path(path: Path, ctx: ToolContext) -> str:
 
 
 def _state_key(path: Path) -> str:
-    return os.path.normcase(str(path))
+    """Build the `ToolContext.read_state` key for a file.
+
+    Args:
+        path: A resolved path.
+
+    Returns:
+        The path as a string.
+    """
+    return str(path)
 
 
 def record_read(path: Path, ctx: ToolContext) -> None:
-    """Remember the file's modification time as the model last saw it."""
+    """Remember the file's modification time as the model last saw it (read-before-write).
+
+    Args:
+        path: A resolved path to an existing file.
+        ctx: The session context; `read_state` is updated.
+    """
     ctx.read_state[_state_key(path)] = path.stat().st_mtime_ns
 
 
 def read_before_write_problem(path: Path, ctx: ToolContext) -> str | None:
-    """Why the file may not be changed yet, or None. Only existing files need a prior read."""
+    """Check whether the model may change this file yet. Only existing files need a prior read.
+
+    Args:
+        path: A resolved path.
+        ctx: The session context.
+
+    Returns:
+        Why the file may not be changed (a folder, not read yet, or changed since the read), or
+        None if it may.
+    """
     if path.is_dir():
         return f"{path.name} is a directory, not a file"
     if not path.exists():
@@ -167,13 +275,31 @@ def read_before_write_problem(path: Path, ctx: ToolContext) -> str | None:
 
 
 def _cap_lines(lines: list[str], limit: int) -> str:
+    """Join lines, cutting the list to a limit.
+
+    Args:
+        lines: The lines.
+        limit: The most lines kept.
+
+    Returns:
+        The joined lines, with '… (N more lines)' if any were cut.
+    """
     if len(lines) <= limit:
         return "\n".join(lines)
     return "\n".join([*lines[:limit], f"… ({len(lines) - limit} more lines)"])
 
 
 def _diff(old: str, new: str, name: str) -> list[str]:
-    """Unified diff lines between two texts, without the line terminators."""
+    """Compute a unified diff between two texts.
+
+    Args:
+        old: The text before.
+        new: The text after.
+        name: The file name shown in the diff header.
+
+    Returns:
+        The diff lines (3 lines of context), without line terminators.
+    """
     return list(
         difflib.unified_diff(
             old.splitlines(), new.splitlines(), fromfile=name, tofile=name, lineterm="", n=3
@@ -182,7 +308,14 @@ def _diff(old: str, new: str, name: str) -> list[str]:
 
 
 def _walk_files(base: Path) -> Iterator[tuple[str, Path]]:
-    """Every file under base, skipping SKIP_DIRS, as (path relative to base, full path)."""
+    """Walk every file under a folder, skipping `SKIP_DIRS`, in sorted order.
+
+    Args:
+        base: A folder, or a single file.
+
+    Yields:
+        (path relative to `base`, full path) for each file.
+    """
     if base.is_file():
         yield base.name, base
         return
@@ -194,14 +327,40 @@ def _walk_files(base: Path) -> Iterator[tuple[str, Path]]:
 
 
 def _scope_path(text: str | None, ctx: ToolContext) -> Path:
+    """Resolve the folder a glob or grep searches.
+
+    Args:
+        text: The `path` argument, or None for the working directory.
+        ctx: The session context.
+
+    Returns:
+        The resolved folder (or file).
+    """
     return resolve_path(text or ".", ctx)
 
 
 def _error(message: str) -> ToolResult:
+    """Build an error result for the model.
+
+    Args:
+        message: What went wrong.
+
+    Returns:
+        A result with 'ERROR: <message>' and `is_error=True`.
+    """
     return ToolResult(f"ERROR: {message}", is_error=True)
 
 
 def _protected_warning(path_text: str, ctx: ToolContext) -> str | None:
+    """Give the protected-folder warning for a path, if it applies.
+
+    Args:
+        path_text: The path the model wrote.
+        ctx: The session context.
+
+    Returns:
+        `PROTECTED_WARNING`, or None.
+    """
     return PROTECTED_WARNING if is_protected(resolve_path(path_text, ctx), ctx) else None
 
 
@@ -210,7 +369,7 @@ def _protected_warning(path_text: str, ctx: ToolContext) -> str | None:
 
 # Args models get comments, not docstrings: pydantic would send a docstring to the model as the
 # schema description (occ/tools/README.md, "The Args docstring trap").
-class ReadFileArgs(BaseModel):
+class ReadFileArgs(BaseModel):  # noqa: D101 - a docstring would be sent to the model
     path: str = Field(description="file path, relative to the working directory or absolute")
     offset: int = Field(default=1, description="first line to read, 1-based")
     limit: int = Field(default=400, description="number of lines")
@@ -226,23 +385,52 @@ class ReadFileTool(Tool):
     Args: ClassVar[type[BaseModel]] = ReadFileArgs
 
     def needs_permission(self, args: BaseModel, ctx: ToolContext) -> bool:
-        """Free inside the project; a read outside it asks (with no 'always')."""
+        """Free inside the project; a read outside it asks (with no 'always').
+
+        Args:
+            args: The validated `ReadFileArgs`.
+            ctx: The session context.
+
+        Returns:
+            True if the file is outside the project.
+        """
         assert isinstance(args, ReadFileArgs)
         return not inside_project(resolve_path(args.path, ctx), ctx)
 
     def permission_key(self, args: BaseModel, ctx: ToolContext) -> str:
-        """Shared by read_file, glob and grep."""
+        """Give the key shared by read_file, glob and grep.
+
+        Args:
+            args: The validated arguments.
+            ctx: The session context.
+
+        Returns:
+            'files:read'.
+        """
         return "files:read"
 
     def describe_call(self, args: BaseModel) -> str:
-        """'read_file <path>'."""
+        """Summarise the call.
+
+        Args:
+            args: The validated `ReadFileArgs`.
+
+        Returns:
+            'read_file <path>'.
+        """
         assert isinstance(args, ReadFileArgs)
         return f"read_file {args.path}"
 
     def run(self, args: BaseModel, ctx: ToolContext) -> ToolResult:
-        """Return a header line and the requested lines, and record the read (read-before-write).
+        """Read the requested lines and record the read (read-before-write).
 
-        Directories, missing files, binary files and undecodable text are ERROR results.
+        Args:
+            args: The validated `ReadFileArgs`.
+            ctx: The session context; `read_state` is updated.
+
+        Returns:
+            A header line (path, line range, encoding) and the lines without line numbers.
+            Folders, missing files, binary files and undecodable text are ERROR results.
         """
         assert isinstance(args, ReadFileArgs)
         target = resolve_path(args.path, ctx)
@@ -282,7 +470,7 @@ class ReadFileTool(Tool):
 
 
 # (comment, not docstring: see ReadFileArgs)
-class WriteFileArgs(BaseModel):
+class WriteFileArgs(BaseModel):  # noqa: D101 - a docstring would be sent to the model
     path: str = Field(description="file path, relative to the working directory or absolute")
     content: str = Field(description="the complete new content of the file")
 
@@ -298,15 +486,39 @@ class WriteFileTool(Tool):
     Args: ClassVar[type[BaseModel]] = WriteFileArgs
 
     def needs_permission(self, args: BaseModel, ctx: ToolContext) -> bool:
-        """Every write asks."""
+        """Every write asks.
+
+        Args:
+            args: The validated arguments.
+            ctx: The session context.
+
+        Returns:
+            Always True.
+        """
         return True
 
     def permission_key(self, args: BaseModel, ctx: ToolContext) -> str:
-        """Shared with edit_file: one 'this session' approval covers both."""
+        """Give the key shared with edit_file: one 'this session' approval covers both.
+
+        Args:
+            args: The validated arguments.
+            ctx: The session context.
+
+        Returns:
+            'files:edit'.
+        """
         return "files:edit"
 
     def remember_scopes(self, args: BaseModel, ctx: ToolContext) -> frozenset[Scope]:
-        """'This session' only inside the project and outside the protected folders."""
+        """Offer 'this session' only inside the project and outside the protected folders.
+
+        Args:
+            args: The validated `WriteFileArgs`.
+            ctx: The session context.
+
+        Returns:
+            `{SESSION}` or an empty set.
+        """
         assert isinstance(args, WriteFileArgs)
         target = resolve_path(args.path, ctx)
         if inside_project(target, ctx) and not is_protected(target, ctx):
@@ -314,22 +526,54 @@ class WriteFileTool(Tool):
         return frozenset()
 
     def warning(self, args: BaseModel, ctx: ToolContext) -> str | None:
-        """A warning for .occ, .git and .venv."""
+        """Warn about writes to .occ, .git and .venv.
+
+        Args:
+            args: The validated `WriteFileArgs`.
+            ctx: The session context.
+
+        Returns:
+            The protected-folder warning, or None.
+        """
         assert isinstance(args, WriteFileArgs)
         return _protected_warning(args.path, ctx)
 
     def describe_call(self, args: BaseModel) -> str:
-        """'write_file <path> (N lines)'."""
+        """Summarise the call.
+
+        Args:
+            args: The validated `WriteFileArgs`.
+
+        Returns:
+            'write_file <path> (N lines)'.
+        """
         assert isinstance(args, WriteFileArgs)
         return f"write_file {args.path} ({len(args.content.splitlines())} lines)"
 
     def validate(self, args: BaseModel, ctx: ToolContext) -> str | None:
-        """Read-before-write, checked before the user is asked."""
+        """Check read-before-write before the user is asked.
+
+        Args:
+            args: The validated `WriteFileArgs`.
+            ctx: The session context.
+
+        Returns:
+            The problem, or None.
+        """
         assert isinstance(args, WriteFileArgs)
         return read_before_write_problem(resolve_path(args.path, ctx), ctx)
 
     def preview(self, args: BaseModel, ctx: ToolContext) -> str | None:
-        """For the prompt: the first lines of a new file, or a diff of an overwrite."""
+        """Show, in the prompt, what the write would do.
+
+        Args:
+            args: The validated `WriteFileArgs`.
+            ctx: The session context.
+
+        Returns:
+            The first lines of a new file, a diff of an overwrite, '(no change)', or None if the
+            existing file cannot be read.
+        """
         assert isinstance(args, WriteFileArgs)
         target = resolve_path(args.path, ctx)
         new_lines = args.content.replace("\r\n", "\n").splitlines()
@@ -345,7 +589,15 @@ class WriteFileTool(Tool):
         return _cap_lines(diff, DIFF_LINES) if diff else "(no change)"
 
     def run(self, args: BaseModel, ctx: ToolContext) -> ToolResult:
-        """Write the whole file, keeping an existing file's encoding, BOM and line endings."""
+        """Write the whole file, keeping an existing file's encoding, BOM and line endings.
+
+        Args:
+            args: The validated `WriteFileArgs`.
+            ctx: The session context; `read_state` is updated.
+
+        Returns:
+            'wrote N lines to <path>', or an ERROR result.
+        """
         assert isinstance(args, WriteFileArgs)
         target = resolve_path(args.path, ctx)
         problem = read_before_write_problem(target, ctx)
@@ -370,7 +622,7 @@ class WriteFileTool(Tool):
 
 
 # (comment, not docstring: see ReadFileArgs)
-class EditFileArgs(BaseModel):
+class EditFileArgs(BaseModel):  # noqa: D101 - a docstring would be sent to the model
     path: str = Field(description="file path, relative to the working directory or absolute")
     old_string: str = Field(description="exact text to replace, copied from read_file output")
     new_string: str = Field(description="the text to put in its place")
@@ -378,7 +630,16 @@ class EditFileArgs(BaseModel):
 
 
 def _plan_edit(text: str, args: EditFileArgs) -> tuple[str | None, str, int]:
-    """Return (error or None, the new text, number of replacements). Pure: changes nothing."""
+    """Work out what an edit would do, without changing anything.
+
+    Args:
+        text: The file's text (LF line endings).
+        args: The edit.
+
+    Returns:
+        (error or None, the new text, number of replacements). The error says why the edit
+        cannot be made: an empty `old_string`, not found, or not unique without `replace_all`.
+    """
     old = args.old_string.replace("\r\n", "\n")
     new = args.new_string.replace("\r\n", "\n")
     if old == "":
@@ -413,15 +674,39 @@ class EditFileTool(Tool):
     Args: ClassVar[type[BaseModel]] = EditFileArgs
 
     def needs_permission(self, args: BaseModel, ctx: ToolContext) -> bool:
-        """Every edit asks."""
+        """Every edit asks.
+
+        Args:
+            args: The validated arguments.
+            ctx: The session context.
+
+        Returns:
+            Always True.
+        """
         return True
 
     def permission_key(self, args: BaseModel, ctx: ToolContext) -> str:
-        """Shared with write_file: one 'this session' approval covers both."""
+        """Give the key shared with write_file: one 'this session' approval covers both.
+
+        Args:
+            args: The validated arguments.
+            ctx: The session context.
+
+        Returns:
+            'files:edit'.
+        """
         return "files:edit"
 
     def remember_scopes(self, args: BaseModel, ctx: ToolContext) -> frozenset[Scope]:
-        """'This session' only inside the project and outside the protected folders."""
+        """Offer 'this session' only inside the project and outside the protected folders.
+
+        Args:
+            args: The validated `EditFileArgs`.
+            ctx: The session context.
+
+        Returns:
+            `{SESSION}` or an empty set.
+        """
         assert isinstance(args, EditFileArgs)
         target = resolve_path(args.path, ctx)
         if inside_project(target, ctx) and not is_protected(target, ctx):
@@ -429,18 +714,41 @@ class EditFileTool(Tool):
         return frozenset()
 
     def warning(self, args: BaseModel, ctx: ToolContext) -> str | None:
-        """A warning for .occ, .git and .venv."""
+        """Warn about edits in .occ, .git and .venv.
+
+        Args:
+            args: The validated `EditFileArgs`.
+            ctx: The session context.
+
+        Returns:
+            The protected-folder warning, or None.
+        """
         assert isinstance(args, EditFileArgs)
         return _protected_warning(args.path, ctx)
 
     def describe_call(self, args: BaseModel) -> str:
-        """'edit_file <path>' (the prompt shows the diff from preview())."""
+        """Summarise the call (the prompt shows the diff from `preview()`).
+
+        Args:
+            args: The validated `EditFileArgs`.
+
+        Returns:
+            'edit_file <path>'.
+        """
         assert isinstance(args, EditFileArgs)
         return f"edit_file {args.path}"
 
     def validate(self, args: BaseModel, ctx: ToolContext) -> str | None:
-        """Refuse before asking: no change, not a file, not read or changed since, or an
-        old_string that is missing or not unique."""
+        """Refuse, before asking, an edit that cannot succeed.
+
+        Args:
+            args: The validated `EditFileArgs`.
+            ctx: The session context.
+
+        Returns:
+            Why not (no change, not a file, not read or changed since, or an `old_string` that
+            is missing or not unique), or None.
+        """
         assert isinstance(args, EditFileArgs)
         if args.old_string == args.new_string:
             return "old_string and new_string are the same; there is nothing to change"
@@ -460,7 +768,15 @@ class EditFileTool(Tool):
         return error
 
     def preview(self, args: BaseModel, ctx: ToolContext) -> str | None:
-        """For the prompt: the diff the edit would make, computed without writing."""
+        """Show, in the prompt, the diff the edit would make, computed without writing.
+
+        Args:
+            args: The validated `EditFileArgs`.
+            ctx: The session context.
+
+        Returns:
+            The diff, '(no change)', or None if the edit cannot be planned.
+        """
         assert isinstance(args, EditFileArgs)
         target = resolve_path(args.path, ctx)
         try:
@@ -474,8 +790,17 @@ class EditFileTool(Tool):
         return _cap_lines(diff, DIFF_LINES) if diff else "(no change)"
 
     def run(self, args: BaseModel, ctx: ToolContext) -> ToolResult:
-        """Check again (the file may have changed while the user decided), edit, write back in
-        the file's own style, and return the diff."""
+        """Check again, edit, and write back in the file's own style.
+
+        The check is repeated because the file may have changed while the user decided.
+
+        Args:
+            args: The validated `EditFileArgs`.
+            ctx: The session context; `read_state` is updated.
+
+        Returns:
+            'edited <path>: N replacement(s)' and the diff, or an ERROR result.
+        """
         assert isinstance(args, EditFileArgs)
         problem = self.validate(args, ctx)
         if problem is not None:
@@ -510,7 +835,13 @@ def glob_to_regex(pattern: str) -> re.Pattern[str]:
     """Turn a glob such as '**/*.py' into a regex that must match the whole relative path.
 
     '*' stays inside one folder, '**' crosses folders, '?' is one character, '[...]' is a class.
-    Matching is case-insensitive on Windows, like the file system.
+    Matching is case-sensitive, like the file system. A backslash is treated as '/'.
+
+    Args:
+        pattern: The glob.
+
+    Returns:
+        The compiled regex; use `fullmatch` on a '/'-separated relative path.
     """
     text = pattern.replace("\\", "/")
     parts: list[str] = []
@@ -538,12 +869,11 @@ def glob_to_regex(pattern: str) -> re.Pattern[str]:
         else:
             parts.append(re.escape(text[i]))
             i += 1
-    flags = re.IGNORECASE if os.name == "nt" else 0
-    return re.compile("".join(parts), flags)
+    return re.compile("".join(parts))
 
 
 # (comment, not docstring: see ReadFileArgs)
-class GlobArgs(BaseModel):
+class GlobArgs(BaseModel):  # noqa: D101 - a docstring would be sent to the model
     pattern: str = Field(description="glob pattern, for example **/*.py")
     path: str | None = Field(default=None, description="folder to search (default: working dir)")
 
@@ -559,30 +889,70 @@ class GlobTool(Tool):
     Args: ClassVar[type[BaseModel]] = GlobArgs
 
     def needs_permission(self, args: BaseModel, ctx: ToolContext) -> bool:
-        """Free inside the project, unless the pattern climbs out with '..'."""
+        """Free inside the project, unless the pattern climbs out with '..'.
+
+        Args:
+            args: The validated `GlobArgs`.
+            ctx: The session context.
+
+        Returns:
+            True if the folder is outside the project or the pattern contains '..'.
+        """
         assert isinstance(args, GlobArgs)
         base = _scope_path(args.path, ctx)
         escapes = ".." in args.pattern.replace("\\", "/").split("/")
         return escapes or not inside_project(base, ctx)
 
     def permission_key(self, args: BaseModel, ctx: ToolContext) -> str:
-        """Shared by read_file, glob and grep."""
+        """Give the key shared by read_file, glob and grep.
+
+        Args:
+            args: The validated arguments.
+            ctx: The session context.
+
+        Returns:
+            'files:read'.
+        """
         return "files:read"
 
     def describe_call(self, args: BaseModel) -> str:
-        """'glob <pattern> in <folder>'."""
+        """Summarise the call.
+
+        Args:
+            args: The validated `GlobArgs`.
+
+        Returns:
+            'glob <pattern> in <folder>'.
+        """
         assert isinstance(args, GlobArgs)
         return f"glob {args.pattern} in {args.path or '.'}"
 
     def validate(self, args: BaseModel, ctx: ToolContext) -> str | None:
-        """Absolute patterns are refused: the folder goes in `path`."""
+        """Refuse absolute patterns: the folder goes in `path`.
+
+        Args:
+            args: The validated `GlobArgs`.
+            ctx: The session context.
+
+        Returns:
+            The problem, or None.
+        """
         assert isinstance(args, GlobArgs)
         if Path(args.pattern).is_absolute() or args.pattern.startswith(("/", "\\")):
             return "pattern must be relative, for example **/*.py"
         return None
 
     def run(self, args: BaseModel, ctx: ToolContext) -> ToolResult:
-        """Matching paths relative to the folder, newest first, at most GLOB_LIMIT."""
+        """List the matching files.
+
+        Args:
+            args: The validated `GlobArgs`.
+            ctx: The session context.
+
+        Returns:
+            Paths relative to the folder, newest first, at most `GLOB_LIMIT`; 'no matches'; or
+            an ERROR result.
+        """
         assert isinstance(args, GlobArgs)
         problem = self.validate(args, ctx)
         if problem is not None:
@@ -610,7 +980,7 @@ class GlobTool(Tool):
 
 
 # (comment, not docstring: see ReadFileArgs)
-class GrepArgs(BaseModel):
+class GrepArgs(BaseModel):  # noqa: D101 - a docstring would be sent to the model
     pattern: str = Field(description="Python regular expression to search for")
     path: str | None = Field(default=None, description="folder or file to search")
     file_glob: str | None = Field(default=None, description="only files with this name, e.g. *.py")
@@ -627,21 +997,53 @@ class GrepTool(Tool):
     Args: ClassVar[type[BaseModel]] = GrepArgs
 
     def needs_permission(self, args: BaseModel, ctx: ToolContext) -> bool:
-        """Free inside the project; a search outside it asks."""
+        """Free inside the project; a search outside it asks.
+
+        Args:
+            args: The validated `GrepArgs`.
+            ctx: The session context.
+
+        Returns:
+            True if the folder is outside the project.
+        """
         assert isinstance(args, GrepArgs)
         return not inside_project(_scope_path(args.path, ctx), ctx)
 
     def permission_key(self, args: BaseModel, ctx: ToolContext) -> str:
-        """Shared by read_file, glob and grep."""
+        """Give the key shared by read_file, glob and grep.
+
+        Args:
+            args: The validated arguments.
+            ctx: The session context.
+
+        Returns:
+            'files:read'.
+        """
         return "files:read"
 
     def describe_call(self, args: BaseModel) -> str:
-        """The pattern and the folder, e.g. grep 'TODO' in src."""
+        """Summarise the call.
+
+        Args:
+            args: The validated `GrepArgs`.
+
+        Returns:
+            The pattern and the folder, e.g. "grep 'TODO' in src".
+        """
         assert isinstance(args, GrepArgs)
         return f"grep {args.pattern!r} in {args.path or '.'}"
 
     def run(self, args: BaseModel, ctx: ToolContext) -> ToolResult:
-        """'file:line: text' for each match, at most GREP_LIMIT; binary and big files skipped."""
+        """Search the files. Binary files and files over 1 MB are skipped.
+
+        Args:
+            args: The validated `GrepArgs`.
+            ctx: The session context.
+
+        Returns:
+            'file:line: text' for each match, at most `GREP_LIMIT`; 'no matches'; or an ERROR
+            result for a bad regex or a missing path.
+        """
         assert isinstance(args, GrepArgs)
         try:
             regex = re.compile(args.pattern, re.IGNORECASE if args.ignore_case else 0)

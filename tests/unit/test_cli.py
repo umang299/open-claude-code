@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -51,7 +50,19 @@ def fake_server(monkeypatch: pytest.MonkeyPatch, fake_llm: FakeLLM, tmp_path: Pa
     monkeypatch.setattr(cli, "LLMClient", FakeClient)
     monkeypatch.setattr(cli, "default_user_config_path", lambda: tmp_path / "none.toml")
     monkeypatch.setattr(cli, "_home_dir", lambda: tmp_path)
+    monkeypatch.setattr(cli, "install_exit_handlers", lambda: None)  # keep pytest's own handlers
     return fake_llm
+
+
+def test_a_missing_bash_stops_occ_with_a_clear_message(
+    monkeypatch: pytest.MonkeyPatch, fake_server: FakeLLM, tmp_path: Path
+) -> None:
+    project = tmp_path / "config.toml"
+    project.write_text(f'[shell]\nexecutable = "{tmp_path}/no-bash"\n', encoding="utf-8")
+    monkeypatch.setattr(cli, "default_project_config_path", lambda _cwd: project)
+    result = runner.invoke(cli.app, ["-p", "hello"])
+    assert result.exit_code == 1
+    assert "bash not found" in result.stderr
 
 
 def test_headless_stdout_holds_only_the_answer_and_exit_code_is_zero(
@@ -65,10 +76,10 @@ def test_headless_stdout_holds_only_the_answer_and_exit_code_is_zero(
     assert result.stdout.strip() == "There are 9 files."
 
 
-@pytest.mark.skipif(sys.platform != "win32", reason="runs PowerShell")
+@pytest.mark.slow
 def test_headless_tool_activity_goes_to_stderr_not_stdout(fake_server: FakeLLM) -> None:
     fake_server.script(
-        turn(tool_calls=[call("run_command", {"command": "Write-Output hi-there"})]),
+        turn(tool_calls=[call("run_command", {"command": "echo hi-there"})]),
         turn(content="It printed hi-there."),
     )
 

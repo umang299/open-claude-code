@@ -59,15 +59,28 @@ def test_relative_path_resolves_against_the_cwd(ctx: ToolContext, tmp_path: Path
 
 
 def test_dotdot_escape_is_outside_the_project(ctx: ToolContext, tmp_path: Path) -> None:
-    target = resolve_path(r"..\..\x.txt", ctx)
+    target = resolve_path("../../x.txt", ctx)
     assert inside_project(target, ctx) is False
 
 
-def test_letter_case_differences_are_still_inside_on_windows(
+def test_a_backslash_is_part_of_a_file_name_not_a_separator(
     ctx: ToolContext, tmp_path: Path
 ) -> None:
+    target = resolve_path(r"..\..\x.txt", ctx)
+    assert target == tmp_path / r"..\..\x.txt"
+    assert inside_project(target, ctx) is True
+
+
+def test_a_different_letter_case_is_a_different_path(ctx: ToolContext, tmp_path: Path) -> None:
     upper = str(tmp_path).upper()
-    assert inside_project(Path(upper) / "a.txt", ctx) is True
+    assert inside_project(Path(upper) / "a.txt", ctx) is False
+
+
+def test_a_symlink_out_of_the_project_is_outside(ctx: ToolContext, tmp_path: Path) -> None:
+    outside = tmp_path.parent / f"{tmp_path.name}-outside"
+    outside.mkdir()
+    (tmp_path / "link").symlink_to(outside)
+    assert inside_project(resolve_path("link/secret.txt", ctx), ctx) is False
 
 
 def test_protected_folders_are_detected(ctx: ToolContext, tmp_path: Path) -> None:
@@ -280,7 +293,7 @@ def test_glob_regex_treats_star_as_one_folder_level() -> None:
 def test_grep_finds_the_line_number(ctx, tmp_path: Path) -> None:
     write_bytes(tmp_path / "app" / "s.py", b"import os\n\ndef load_settings():\n    pass\n")
     output = GrepTool().run(GrepArgs(pattern=r"def load_\w+"), ctx).output
-    assert output == "app\\s.py:3: def load_settings():"
+    assert output == "app/s.py:3: def load_settings():"
 
 
 def test_grep_ignore_case(ctx, tmp_path: Path) -> None:

@@ -11,11 +11,23 @@ model server or a router. Redirects are followed by hand, and the same check run
 Page text is labelled as untrusted, and any action it suggests still needs the user's approval.
 
 HTML is converted with BeautifulSoup ("html.parser", Python's own) and markdownify. Both are
-pure Python: occ must not depend on native parsers that Windows Smart App Control may block.
+pure Python, so occ has no native parser dependency.
 
 Background: OWASP's SSRF prevention cheat sheet,
 https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
 and the full rules in docs/SECURITY.md section 5.
+
+Attributes:
+    ALLOWED_SCHEMES: The URL schemes web_fetch accepts.
+    REDIRECT_STATUSES: HTTP statuses followed as redirects.
+    MAX_REDIRECTS: The most redirects one fetch follows.
+    HTML_TYPES: Content types converted from HTML to markdown.
+    TEXT_TYPES: Content types returned as they are.
+    UNTRUSTED_NOTE: The line that labels fetched text as untrusted.
+    SEARCH_MIN_RESULTS: The fewest results a search returns.
+    SEARCH_MAX_RESULTS: The most results a search returns.
+    DROP_TAGS: HTML tags removed before conversion (scripts, navigation, ...).
+    WEB_TOOLS: The tool classes this module provides, in the order the model sees them.
 """
 
 from __future__ import annotations
@@ -64,13 +76,28 @@ _BLANK_LINES_RE = re.compile(r"\n[ \t]*(?:\n[ \t]*)+\n")
 
 
 def normalize_url(text: str) -> str:
-    """Add https:// when the model left the scheme out. Anything with '://' is kept as written."""
+    """Add https:// when the model left the scheme out.
+
+    Args:
+        text: The URL the model wrote.
+
+    Returns:
+        The stripped URL; anything containing '://' is kept as written.
+    """
     stripped = text.strip()
     return stripped if "://" in stripped else f"https://{stripped}"
 
 
 def _blocked(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
-    """True for any address that is not public."""
+    """Check whether an address is not public.
+
+    Args:
+        address: A resolved address.
+
+    Returns:
+        True for loopback, private, link-local, multicast, reserved or unspecified addresses,
+        including IPv4-mapped IPv6 forms of them.
+    """
     if address.is_loopback or address.is_private or address.is_link_local:
         return True
     if address.is_multicast or address.is_reserved or address.is_unspecified:
@@ -80,7 +107,15 @@ def _blocked(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
 
 
 def address_problem(url: str) -> str | None:
-    """Why this URL must not be fetched, or None if it may be. Fails closed: any doubt blocks."""
+    """Check whether a URL may be fetched (the SSRF check). Fails closed: any doubt blocks.
+
+    Args:
+        url: A URL with a scheme.
+
+    Returns:
+        Why the URL must not be fetched (bad scheme, no host, bad port, cannot resolve, or any
+        resolved address that is not public), or None if it may be.
+    """
     parts = urlsplit(url)
     scheme = parts.scheme.lower()
     if scheme not in ALLOWED_SCHEMES:
@@ -112,7 +147,14 @@ def address_problem(url: str) -> str | None:
 
 
 def _host_key(url: str) -> str:
-    """The lowercased host name, the part of a web_fetch permission key."""
+    """Get the host part of a web_fetch permission key.
+
+    Args:
+        url: A URL.
+
+    Returns:
+        The lowercased host name, or 'unknown'.
+    """
     return (urlsplit(url).hostname or "unknown").lower()
 
 
@@ -120,10 +162,16 @@ def _host_key(url: str) -> str:
 
 
 def html_to_markdown(page: str) -> tuple[str, str]:
-    """(title, main content as markdown) of an HTML page.
+    """Extract the title and main content of an HTML page.
 
-    The title is the <title> text, or ''. The content is taken from <main>, else <article>, else
-    <body>, after removing scripts, styles, navigation, headers, footers, asides and forms.
+    The content is taken from <main>, else <article>, else <body>, after removing scripts,
+    styles, navigation, headers, footers, asides and forms. Runs of blank lines are collapsed.
+
+    Args:
+        page: The HTML text.
+
+    Returns:
+        (the <title> text or '', the main content as markdown).
     """
     soup = BeautifulSoup(page, "html.parser")
     title = " ".join(soup.title.get_text().split()) if soup.title else ""
@@ -142,7 +190,7 @@ def html_to_markdown(page: str) -> tuple[str, str]:
 
 # Args models get comments, not docstrings: pydantic would send a docstring to the model as the
 # schema description (occ/tools/README.md, "The Args docstring trap").
-class WebSearchArgs(BaseModel):
+class WebSearchArgs(BaseModel):  # noqa: D101 - a docstring would be sent to the model
     query: str = Field(description="what to search for")
     max_results: int = Field(default=5, description="how many results (1-10)")
 
@@ -158,21 +206,53 @@ class WebSearchTool(Tool):
     Args: ClassVar[type[BaseModel]] = WebSearchArgs
 
     def needs_permission(self, args: BaseModel, ctx: ToolContext) -> bool:
-        """No prompt: only the query text leaves the machine (an accepted risk, SECURITY.md §5)."""
+        """No prompt: only the query text leaves the machine (an accepted risk, SECURITY.md §5).
+
+        Args:
+            args: The validated arguments.
+            ctx: The session context.
+
+        Returns:
+            Always False.
+        """
         return False
 
     def describe_call(self, args: BaseModel) -> str:
-        """web_search 'the query'."""
+        """Summarise the call.
+
+        Args:
+            args: The validated `WebSearchArgs`.
+
+        Returns:
+            "web_search 'the query'".
+        """
         assert isinstance(args, WebSearchArgs)
         return f"web_search {args.query!r}"
 
     def validate(self, args: BaseModel, ctx: ToolContext) -> str | None:
-        """An empty query is refused."""
+        """Refuse an empty query.
+
+        Args:
+            args: The validated `WebSearchArgs`.
+            ctx: The session context.
+
+        Returns:
+            The problem, or None.
+        """
         assert isinstance(args, WebSearchArgs)
         return None if args.query.strip() else "query must not be empty"
 
     def run(self, args: BaseModel, ctx: ToolContext) -> ToolResult:
-        """Numbered results (title, URL, snippet). A refusal or network error is an ERROR result."""
+        """Search and list the results.
+
+        Args:
+            args: The validated `WebSearchArgs`; `max_results` is clamped to 1-10.
+            ctx: The session context.
+
+        Returns:
+            Numbered results (title, URL, snippet), 'no results', or an ERROR result when the
+            search provider refuses or the network fails.
+        """
         assert isinstance(args, WebSearchArgs)
         problem = self.validate(args, ctx)
         if problem is not None:
@@ -205,7 +285,7 @@ class WebSearchTool(Tool):
 
 
 # (comment, not docstring: see WebSearchArgs)
-class WebFetchArgs(BaseModel):
+class WebFetchArgs(BaseModel):  # noqa: D101 - a docstring would be sent to the model
     url: str = Field(description="the http or https address of the page")
 
 
@@ -220,32 +300,80 @@ class WebFetchTool(Tool):
     Args: ClassVar[type[BaseModel]] = WebFetchArgs
 
     def needs_permission(self, args: BaseModel, ctx: ToolContext) -> bool:
-        """Every fetch asks, unless its host was allowed for the session or the project."""
+        """Every fetch asks, unless its host was allowed for the session or the project.
+
+        Args:
+            args: The validated arguments.
+            ctx: The session context.
+
+        Returns:
+            Always True.
+        """
         return True
 
     def permission_key(self, args: BaseModel, ctx: ToolContext) -> str:
-        """'web_fetch:<host>', lowercased: 'always' is per site."""
+        """Build the key 'always' remembers, so 'always' is per site.
+
+        Args:
+            args: The validated `WebFetchArgs`.
+            ctx: The session context.
+
+        Returns:
+            'web_fetch:<host>', lowercased.
+        """
         assert isinstance(args, WebFetchArgs)
         return f"web_fetch:{_host_key(normalize_url(args.url))}"
 
     def remember_scopes(self, args: BaseModel, ctx: ToolContext) -> frozenset[Scope]:
-        """A host can be allowed for the session or saved for the project."""
+        """Let a host be allowed for the session or saved for the project.
+
+        Args:
+            args: The validated arguments.
+            ctx: The session context.
+
+        Returns:
+            `{SESSION, PROJECT}`.
+        """
         return frozenset({Scope.SESSION, Scope.PROJECT})
 
     def describe_call(self, args: BaseModel) -> str:
-        """The URL with its host spelled out, so the prompt shows which site is contacted."""
+        """Summarise the call, spelling out the host so the prompt shows which site is contacted.
+
+        Args:
+            args: The validated `WebFetchArgs`.
+
+        Returns:
+            '<url>  (host: <host>)'.
+        """
         assert isinstance(args, WebFetchArgs)
         url = normalize_url(args.url)
         return f"{url}  (host: {_host_key(url)})"
 
     def validate(self, args: BaseModel, ctx: ToolContext) -> str | None:
-        """The SSRF check, before the user is asked: a private or local address is refused."""
+        """Run the SSRF check before the user is asked: local and private addresses are refused.
+
+        Args:
+            args: The validated `WebFetchArgs`.
+            ctx: The session context.
+
+        Returns:
+            The problem, or None.
+        """
         assert isinstance(args, WebFetchArgs)
         return address_problem(normalize_url(args.url))
 
     def run(self, args: BaseModel, ctx: ToolContext) -> ToolResult:
-        """Fetch, following redirects by hand with the address check on every hop, then return
-        the page as markdown under a header that marks it as untrusted."""
+        """Fetch the page, following redirects by hand with the address check on every hop.
+
+        Args:
+            args: The validated `WebFetchArgs`.
+            ctx: The session context.
+
+        Returns:
+            A header (URL, title, the untrusted note) and the page as markdown or plain text, or
+            an ERROR result for a blocked address, too many redirects, an HTTP error, a network
+            error or an unsupported content type.
+        """
         assert isinstance(args, WebFetchArgs)
         web = ctx.config.web
         current = normalize_url(args.url)
@@ -296,12 +424,27 @@ class WebFetchTool(Tool):
 
 
 def _media_type(header: str) -> str:
-    """'text/html; charset=utf-8' -> 'text/html'."""
+    """Get the media type from a Content-Type header.
+
+    Args:
+        header: For example 'text/html; charset=utf-8'.
+
+    Returns:
+        The lowercased media type, for example 'text/html'.
+    """
     return header.split(";", 1)[0].strip().lower()
 
 
 def _read_limited(response: httpx.Response, max_bytes: int) -> tuple[bytes, bool]:
-    """Read the body up to max_bytes. Returns (bytes, whether the body was cut)."""
+    """Read a streamed body up to a size limit.
+
+    Args:
+        response: The open streaming response.
+        max_bytes: The most bytes kept.
+
+    Returns:
+        (the bytes, whether the body was cut).
+    """
     chunks: list[bytes] = []
     total = 0
     for chunk in response.iter_bytes():

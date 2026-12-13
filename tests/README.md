@@ -2,33 +2,37 @@
 
 | Folder | Contents |
 |---|---|
-| `conftest.py` | The `live`/`slow` gates, `FakeLLM`, `turn()`/`call()` builders, test tools, `make_agent` |
-| `unit/` | Fast tests: no server, no GPU. Some are marked `slow` because they start real shells |
+| `conftest.py` | The `live`/`slow` gates, the isolated `HOME`, `FakeLLM`, `turn()`/`call()` builders, test tools, `make_agent` |
+| `unit/` | Fast tests: no server, no GPU. Some are marked `slow` because they start real processes |
 | `live/` | Tests against the running llama-server, marked `live` |
 | `fixtures/` | Real data captured from the model and from DuckDuckGo |
 
 ## Running
 
-```powershell
-python -m pytest                                  # unit tests only: must finish in under 15 s
-$env:OCC_SLOW = "1"; python -m pytest             # + slow tests (real PowerShell / Git Bash), ~30 s
-$env:OCC_LIVE = "1"; python -m pytest -m live     # live tests; the server must be running
-python -m pytest tests/unit/test_files.py -k crlf # one file, one pattern
+```bash
+.venv/bin/python -m pytest                                  # unit tests only: must finish in under 15 s
+OCC_SLOW=1 .venv/bin/python -m pytest                       # + slow tests (real bash processes), ~10 s more
+OCC_LIVE=1 .venv/bin/python -m pytest -m live               # live tests; the server must be running
+.venv/bin/python -m pytest tests/unit/test_files.py -k crlf # one file, one pattern
 ```
-
-Use `python -m pytest`, not `pytest.exe` (Windows Smart App Control may block the launcher).
 
 ## The two gates
 
 `pytest_collection_modifyitems` in `conftest.py` skips:
 
-- tests marked **`@pytest.mark.slow`** unless `OCC_SLOW=1`: they start real shell processes or the
-  PowerShell parser (`test_shell.py`, `test_shell_backends.py`, parts of `test_t6_permissions.py`);
+- tests marked **`@pytest.mark.slow`** unless `OCC_SLOW=1`: they start real processes
+  (`test_shell.py`, one headless test in `test_cli.py`);
 - tests marked **`@pytest.mark.live`** unless `OCC_LIVE=1`: they need the model server.
 
-Run the slow tests before every check-in; Windows process behaviour (Ctrl+C, process trees, job
-objects) can only be tested for real. The Phase 1 Ctrl+C bug passed a mocked test for a whole phase.
+Run the slow tests before every check-in; process behaviour (Ctrl+C, timeouts, killing the whole
+process tree) can only be tested for real. The Phase 1 Ctrl+C bug passed a mocked test for a whole phase.
 → [pytest markers](https://docs.pytest.org/en/stable/example/markers.html)
+
+## The isolated `HOME`
+
+An autouse fixture (`_isolated_home`) gives every non-live test an empty temporary `HOME` and
+removes `OCC_API_KEY`, so your real `~/.occ` (config, API key, history, logs) is never read or
+written by a test. Live tests keep the real `HOME`, because they need the real API key.
 
 ## Fixtures in `conftest.py`
 
