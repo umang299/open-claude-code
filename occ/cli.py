@@ -38,11 +38,14 @@ from occ.config import (
 )
 from occ.llm.client import LLMClient, LLMError, ServerUnavailable
 from occ.permissions import Choice, PermissionManager, PermissionRequest, PermissionStore
+from occ.skills.registry import SkillRegistry
+from occ.skills.session import TRUST_FLAG, AskTrust, SkillLoader, SkillsLoad
+from occ.skills.trust import ProjectTrust
 from occ.tools.proctree import install_exit_handlers
 from occ.tools.registry import ToolRegistry, default_tools
 from occ.tools.shell import shell_problem
 from occ.ui.render import Renderer, ask_permission
-from occ.ui.repl import Repl, make_prompt_session
+from occ.ui.repl import Repl, make_prompt_session, make_trust_asker
 
 EXIT_OK: int = 0
 EXIT_ERROR: int = 1
@@ -100,6 +103,13 @@ def main(
         str | None,
         typer.Option("--base-url", help="Model server address (overrides server.base_url)."),
     ] = None,
+    trust_project_skills: Annotated[
+        bool,
+        typer.Option(
+            TRUST_FLAG,
+            help="Headless: load this project's skills (.occ/skills) without asking.",
+        ),
+    ] = False,
 ) -> None:
     # Typer prints this docstring as `occ --help`, so it stays one line without an Args: section;
     # each option documents itself with help=.
@@ -109,7 +119,13 @@ def main(
     _configure_streams()
     _setup_logging()
     try:
-        _start(prompt=prompt, yolo=yolo, think=think, base_url=base_url)
+        _start(
+            prompt=prompt,
+            yolo=yolo,
+            think=think,
+            base_url=base_url,
+            trust_project_skills=trust_project_skills,
+        )
     except typer.Exit:
         raise
     except Exception as exc:  # noqa: BLE001 - top-level boundary: log everything, then exit
@@ -120,7 +136,14 @@ def main(
         raise typer.Exit(EXIT_ERROR) from None
 
 
-def _start(*, prompt: str | None, yolo: bool, think: bool | None, base_url: str | None) -> None:
+def _start(
+    *,
+    prompt: str | None,
+    yolo: bool,
+    think: bool | None,
+    base_url: str | None,
+    trust_project_skills: bool = False,
+) -> None:
     """Load the config, check bash and the server, then run the chosen mode.
 
     Args:
@@ -128,6 +151,7 @@ def _start(*, prompt: str | None, yolo: bool, think: bool | None, base_url: str 
         yolo: Run tool calls without asking.
         think: Override `agent.thinking`, or None to keep the config value.
         base_url: Override `server.base_url`, or None.
+        trust_project_skills: Headless: load the project's skills without asking.
 
     Raises:
         typer.Exit: Always, with the mode's exit code (or 1 if start-up fails).
@@ -154,7 +178,9 @@ def _start(*, prompt: str | None, yolo: bool, think: bool | None, base_url: str 
     registry = ToolRegistry(default_tools())
     try:
         if prompt is not None:
-            code = _run_headless(prompt, client, registry, cfg, yolo, info.n_ctx)
+            code = _run_headless(
+                prompt, client, registry, cfg, yolo, info.n_ctx, trust_project_skills
+            )
         else:
             _run_repl(client, registry, cfg, yolo, info.model_alias, info.n_ctx)
             code = EXIT_OK
@@ -170,10 +196,12 @@ def _run_headless(
     cfg: OccConfig,
     yolo: bool,
     n_ctx: int,
+    trust_project_skills: bool = False,
 ) -> int:
     """Answer one question. The answer goes to stdout; activity and notices go to stderr.
 
     Permission requests are asked on stderr if stdin is a terminal; otherwise they are denied.
+    The project's skills are never asked about: they load only with `--trust-project-skills`.
 
     Args:
         prompt: The question.
@@ -182,6 +210,7 @@ def _run_headless(
         cfg: The configuration.
         yolo: Run tool calls without asking.
         n_ctx: The server's context size, for the usage line.
+        trust_project_skills: Load the project's skills.
 
     Returns:
         The exit code (see `_exit_code_for`).
@@ -190,7 +219,12 @@ def _run_headless(
     err = Console(stderr=True)
     ask = _console_asker(err) if sys.stdin.isatty() else None
     renderer = Renderer(out=out, err=err, n_ctx=n_ctx)
-    agent = _build_agent(client, registry, cfg, yolo, ask, renderer.handle)
+    loader = _skill_loader(cfg, ask_trust=None, trust_flag=trust_project_skills)
+    loaded = loader.load()
+    _show_skill_problems(err, loaded)
+    agent = _build_agent(
+        client, registry, cfg, yolo, ask, renderer.handle, SkillRegistry(loaded.skills)
+    )
     outcome = agent.run_turn(prompt)
     return _exit_code_for(outcome)
 
@@ -216,20 +250,31 @@ def _run_repl(
     console = Console()
     renderer = Renderer(out=console, err=console, n_ctx=n_ctx)
     ask = _console_asker(console)
-    agent = _build_agent(client, registry, cfg, yolo, ask, renderer.handle)
     if sys.stdin.isatty():
         session = make_prompt_session(_home_dir() / "history.txt")
         read_line: Callable[[], str] = lambda: session.prompt("> ")  # noqa: E731
+        read_choice: Callable[[], str] = lambda: session.prompt("[y/o/n] ")  # noqa: E731
     else:
         # Piped input has no console for prompt_toolkit: read plain lines instead.
         read_line = lambda: console.input("> ")  # noqa: E731
+        read_choice = lambda: console.input("[y/o/n] ")  # noqa: E731
+    loader = _skill_loader(cfg, ask_trust=make_trust_asker(console, read_choice))
+    loaded = loader.load()
+    _show_skill_problems(console, loaded)
+    agent = _build_agent(
+        client, registry, cfg, yolo, ask, renderer.handle, SkillRegistry(loaded.skills)
+    )
     thinking = "on" if agent.thinking else "off"
     banner = f"occ {__version__} · {model_alias} · context {n_ctx:,} · thinking {thinking}"
+    if len(agent.skills):
+        banner += f" · skills {len(agent.skills)}"
     repl = Repl(
         agent=agent,
         console=console,
         read_line=read_line,
         banner=banner,
+        skill_loader=loader,
+        skill_issues=loaded.issues,
     )
     repl.run()
 
@@ -241,6 +286,7 @@ def _build_agent(
     yolo: bool,
     ask: Callable[[PermissionRequest], Choice] | None,
     emit: Callable[[Event], None],
+    skills: SkillRegistry | None = None,
 ) -> Agent:
     """Wire the agent together. The one place this happens; shared by headless and the REPL.
 
@@ -254,6 +300,7 @@ def _build_agent(
         yolo: Run tool calls without asking.
         ask: The permission prompt, or None when there is no terminal.
         emit: Receives the agent's events (the renderer).
+        skills: The session's skills; None or empty adds no skill tool and no index.
 
     Returns:
         The agent. A corrupt permissions file is reported through `emit` first.
@@ -273,7 +320,48 @@ def _build_agent(
         cwd=cwd,
         project_root=cwd,
         audit=audit,
+        skills=skills,
     )
+
+
+def _skill_loader(
+    cfg: OccConfig, *, ask_trust: AskTrust | None, trust_flag: bool = False
+) -> SkillLoader:
+    """Set up the skill loader for this run: the project is the folder occ was started in.
+
+    Args:
+        cfg: The configuration (`skills`).
+        ask_trust: The REPL's trust prompt, or None in headless mode.
+        trust_flag: `--trust-project-skills`.
+
+    Returns:
+        The loader; trust answers are stored in ~/.occ/trusted_projects.json.
+    """
+    return SkillLoader(
+        cfg.skills,
+        project_root=Path.cwd().resolve(),
+        trust=ProjectTrust(_home_dir() / "trusted_projects.json"),
+        ask=ask_trust,
+        trust_flag=trust_flag,
+    )
+
+
+def _show_skill_problems(console: Console, loaded: SkillsLoad) -> None:
+    """Show the load's notices and skill issues once, in yellow (they are also logged).
+
+    Args:
+        console: Where to show them (stderr in headless mode).
+        loaded: The result of loading the skills.
+    """
+    for notice in loaded.notices:
+        console.print(notice, style="yellow", markup=False, highlight=False)
+    for issue in loaded.issues:
+        console.print(
+            f"skill problem: {issue.path}: {issue.message}",
+            style="yellow",
+            markup=False,
+            highlight=False,
+        )
 
 
 _SESSION_ID: str = new_session_id()

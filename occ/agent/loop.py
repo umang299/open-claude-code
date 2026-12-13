@@ -49,8 +49,10 @@ from occ.config import OccConfig
 from occ.llm.client import ChatModel, LLMError
 from occ.llm.types import AssistantTurn, ToolCall, Usage
 from occ.permissions import PermissionManager
+from occ.skills.registry import SkillRegistry
 from occ.tools.base import ToolContext, ToolResult
 from occ.tools.registry import ToolRegistry
+from occ.tools.skill import SkillTool
 
 log = logging.getLogger(__name__)
 
@@ -128,6 +130,7 @@ class Agent:
         system_prompt: str | None = None,
         project_root: Path | None = None,
         audit: AuditLog | None = None,
+        skills: SkillRegistry | None = None,
     ) -> None:
         """Wire the agent together and build the system prompt (once per session).
 
@@ -141,17 +144,24 @@ class Agent:
             system_prompt: Overrides the default prompt. Only the T10 experiment uses it.
             project_root: The project root for the file tools; defaults to `cwd`.
             audit: Where each tool call is logged; None to skip logging.
+            skills: The session's skills. When there is at least one, the `skill` tool is added
+                to `registry` and the skills index to the system prompt; none (the default)
+                adds neither.
         """
         self._llm = llm
+        self._base_registry = registry
         self._registry = registry
         self._permissions = permissions
         self._cfg = cfg
         self._emit = emit
         self._audit = audit
+        self._start_cwd = cwd
         self._ctx = ToolContext(cwd=cwd, config=cfg, project_root=project_root or cwd)
-        self._system_prompt = system_prompt or build_system_prompt(
-            cwd, date.today(), registry.names()
-        )
+        self._custom_prompt = system_prompt
+        self._skills = skills if skills is not None else SkillRegistry([])
+        self._pending_skills: SkillRegistry | None = None
+        self._system_prompt = ""
+        self._apply_skills()
         self._consecutive_failures = 0
         self.history: list[dict[str, Any]] = [self._system_message()]
         self.thinking: bool = cfg.agent.thinking
@@ -161,9 +171,62 @@ class Agent:
         """The permission manager, for `/permissions`. Decisions stay in the loop."""
         return self._permissions
 
+    @property
+    def skills(self) -> SkillRegistry:
+        """The skills of the current conversation (what the index and the skill tool offer)."""
+        return self._skills
+
+    @property
+    def pending_skills(self) -> SkillRegistry | None:
+        """Skills reloaded by `/skills reload` that take effect at the next `/clear`, or None."""
+        return self._pending_skills
+
+    @property
+    def skill_output_limit(self) -> int:
+        """How many characters of a skill's body the model sees (the skill tool's limit)."""
+        agent = self._cfg.agent
+        return agent.tool_output_limits.get("skill", agent.tool_output_max_chars)
+
+    def replace_skills_at_next_clear(self, skills: SkillRegistry) -> None:
+        """Queue new skills for the next `/clear`. The current conversation is not changed.
+
+        The skills index is part of the system prompt (`history[0]`) and the skill tool is
+        part of every request, so changing either mid-conversation would break the append-only
+        rule and the prompt cache.
+
+        Args:
+            skills: The reloaded skills.
+        """
+        self._pending_skills = skills
+
     def reset(self) -> None:
-        """Forget the conversation (`/clear`): only the system message remains."""
+        """Forget the conversation (`/clear`): only the system message remains.
+
+        If skills were reloaded, they take effect now: the tools and the system prompt are
+        rebuilt from them.
+        """
+        if self._pending_skills is not None:
+            self._skills = self._pending_skills
+            self._pending_skills = None
+            self._apply_skills()
         self.history = [self._system_message()]
+
+    def _apply_skills(self) -> None:
+        """Build the tools and the system prompt for the current skills.
+
+        With skills, the `skill` tool is added after the base tools and the index goes into the
+        prompt. Called at start-up and by `reset()` only, never mid-conversation.
+        """
+        if len(self._skills):
+            self._registry = ToolRegistry([*self._base_registry.tools(), SkillTool(self._skills)])
+        else:
+            self._registry = self._base_registry
+        index = self._skills.index_text(
+            self._cfg.skills.index_max_skills, self._cfg.skills.index_max_desc_chars
+        )
+        self._system_prompt = self._custom_prompt or build_system_prompt(
+            self._start_cwd, date.today(), self._registry.names(), skills_index=index
+        )
 
     def run_turn(self, user_text: str) -> TurnOutcome:
         """Answer one user message, running tools as needed.

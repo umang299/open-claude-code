@@ -150,3 +150,84 @@ def test_no_think_option_overrides_the_default(
     runner.invoke(cli.app, ["--no-think", "-p", "hi"])
 
     assert captured["cfg"].agent.thinking is False
+
+
+# --- skills (Phase 3 T2/T3) -------------------------------------------------------------------
+
+
+def _project_with_a_skill(root: Path) -> Path:
+    skill = root / ".occ" / "skills" / "release-notes" / "SKILL.md"
+    skill.parent.mkdir(parents=True)
+    skill.write_text(
+        "---\nname: release-notes\ndescription: Write release notes.\n---\n1. Do it.\n",
+        encoding="utf-8",
+    )
+    return root
+
+
+def _system_prompt(fake: FakeLLM) -> str:
+    return str(fake.requests[0]["messages"][0]["content"])
+
+
+def test_headless_skips_project_skills_without_the_flag_and_says_so(
+    monkeypatch: pytest.MonkeyPatch, fake_server: FakeLLM, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(_project_with_a_skill(tmp_path / "proj"))
+    fake_server.script(turn(content="done"))
+
+    result = runner.invoke(cli.app, ["-p", "write release notes for 1.2"])
+
+    assert result.exit_code == 0
+    assert "skipped 1 project skill in .occ/skills (not trusted)" in result.stderr
+    assert "--trust-project-skills" in result.stderr
+    assert "release-notes" not in _system_prompt(fake_server)
+    assert result.stdout.strip() == "done"
+
+
+def test_headless_loads_project_skills_with_the_flag(
+    monkeypatch: pytest.MonkeyPatch, fake_server: FakeLLM, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(_project_with_a_skill(tmp_path / "proj"))
+    fake_server.script(turn(content="done"))
+
+    result = runner.invoke(cli.app, ["--trust-project-skills", "-p", "write release notes for 1.2"])
+
+    assert result.exit_code == 0
+    assert "skipped" not in result.stderr
+    assert "- release-notes: Write release notes." in _system_prompt(fake_server)
+    tools = [tool["function"]["name"] for tool in fake_server.requests[0]["tools"]]
+    assert tools[-1] == "skill"
+    assert not (tmp_path / "trusted_projects.json").exists()  # the flag does not store trust
+
+
+def test_skill_problems_are_shown_once_on_stderr(
+    monkeypatch: pytest.MonkeyPatch, fake_server: FakeLLM, tmp_path: Path
+) -> None:
+    user_skill = tmp_path / "home" / ".occ" / "skills" / "broken" / "SKILL.md"
+    user_skill.parent.mkdir(parents=True)
+    user_skill.write_text("no frontmatter here", encoding="utf-8")
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.chdir(tmp_path)
+    fake_server.script(turn(content="ok"))
+
+    result = runner.invoke(cli.app, ["-p", "hi"])
+
+    assert result.exit_code == 0
+    assert result.stderr.count("skill problem:") == 1
+    assert "no frontmatter" in result.stderr
+
+
+def test_skills_disabled_in_the_config_means_no_skill_tool(
+    monkeypatch: pytest.MonkeyPatch, fake_server: FakeLLM, tmp_path: Path
+) -> None:
+    project = tmp_path / "config.toml"
+    project.write_text("[skills]\nenabled = false\n", encoding="utf-8")
+    monkeypatch.setattr(cli, "default_project_config_path", lambda _cwd: project)
+    monkeypatch.chdir(tmp_path)
+    fake_server.script(turn(content="ok"))
+
+    runner.invoke(cli.app, ["-p", "hi"])
+
+    tools = [tool["function"]["name"] for tool in fake_server.requests[0]["tools"]]
+    assert "skill" not in tools
+    assert "Skills (" not in _system_prompt(fake_server)

@@ -53,6 +53,14 @@ class ToolRegistry:
         """
         return self._tools.get(name)
 
+    def tools(self) -> list[Tool]:
+        """List the tools, for building a registry with one more (the skill tool).
+
+        Returns:
+            The tools in registration order.
+        """
+        return list(self._tools.values())
+
     def names(self) -> list[str]:
         """List the tool names, for the system prompt and 'Available tools: ...' errors.
 

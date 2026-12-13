@@ -21,7 +21,8 @@ from prompt_toolkit.output import Output
 from rich.console import Console
 
 from occ.agent.loop import Agent
-from occ.skills.session import AskTrust, TrustAnswer
+from occ.skills.model import SkillIssue
+from occ.skills.session import AskTrust, SkillLoader, TrustAnswer
 from occ.tools.base import Scope
 
 HELP_TEXT: str = """Commands:
@@ -61,6 +62,9 @@ class Repl:
         console: Console,
         read_line: Callable[[], str],
         banner: str,
+        *,
+        skill_loader: SkillLoader | None = None,
+        skill_issues: list[SkillIssue] | None = None,
     ) -> None:
         """Set up the loop.
 
@@ -71,11 +75,15 @@ class Repl:
                 KeyboardInterrupt on Ctrl+C. A prompt_toolkit session in the real program, a list
                 in tests.
             banner: The line printed at start-up.
+            skill_loader: Re-reads the skill folders for `/skills reload`; None disables it.
+            skill_issues: The problems found when the skills were loaded, for `/skills`.
         """
         self._agent = agent
         self._console = console
         self._read_line = read_line
         self._banner = banner
+        self._skill_loader = skill_loader
+        self._skill_issues: list[SkillIssue] = list(skill_issues or [])
 
     def run(self) -> int:
         """Show the banner and loop until the user exits.

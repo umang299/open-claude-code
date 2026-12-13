@@ -8,6 +8,8 @@ scripts/token_budget.py).
 Attributes:
     DIRECT_ANSWER_LINE: The rule that lets the model answer general questions without tools.
     SHELL_LINE: The rule that names the shell `run_command` uses.
+    SKILLS_HEADING: The first line of the skills section (Phase 3).
+    SKILLS_INSTRUCTION: The last line of the skills section: how to use a skill.
 """
 
 from __future__ import annotations
@@ -21,6 +23,11 @@ DIRECT_ANSWER_LINE: str = (
     "task needs this computer, its files, or running a program."
 )
 SHELL_LINE: str = "- Use run_command to run bash commands."
+SKILLS_HEADING: str = "Skills (instructions for specific tasks):"
+SKILLS_INSTRUCTION: str = (
+    "When a request matches a skill, call the skill tool with its name first, then follow the "
+    "instructions it returns."
+)
 
 _HEADER: str = (
     "You are occ, an assistant that works in a terminal on the user's Linux computer.\n"
@@ -66,6 +73,7 @@ def build_system_prompt(
     *,
     environment: str | None = None,
     direct_answer_line: bool = True,
+    skills_index: str = "",
 ) -> str:
     """Build the system prompt for one session.
 
@@ -77,6 +85,8 @@ def build_system_prompt(
         environment: The OS name. Defaults to `describe_os()`; tests pass a fixed value.
         direct_answer_line: Include the 'answer general knowledge directly' rule. Only the T10
             experiment sets it to False.
+        skills_index: `SkillRegistry.index_text(...)`. When not empty, a "Skills" section
+            follows the tool list (Phase 3 T3); empty means no section at all.
 
     Returns:
         The prompt text.
@@ -91,4 +101,8 @@ def build_system_prompt(
     lines.extend(_RULES)
     if tool_names:
         lines.append(f"Tools available: {', '.join(tool_names)}.")
+    if skills_index:
+        lines.append(SKILLS_HEADING)
+        lines.append(skills_index)
+        lines.append(SKILLS_INSTRUCTION)
     return "\n".join(lines)
