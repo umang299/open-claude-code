@@ -1,0 +1,15 @@
+Shop tools user guide
+
+Shop tools is a small set of scripts for a corner shop. It keeps the sales,
+the customers and the stock in plain CSV files, so any spreadsheet can open them.
+
+Every morning, copy the new sales into data/sales.csv. One line is one sale:
+the date, the item, the number sold and the price. The billing module adds up
+the totals for each customer and prints an invoice for each of them.
+
+Keep a copy of the data folder somewhere safe. If a file is damaged, the
+scripts stop and say which line they could not read. Fix that line and run the
+script again.
+
+Questions about the shop tools go to the person who looks after the shop
+computer.

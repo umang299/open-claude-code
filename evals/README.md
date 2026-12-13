@@ -7,15 +7,17 @@ with decision rules agreed *before* the run. → [Hamel Husain: Your AI product 
 
 | File | Contents |
 |---|---|
-| `tasks.py` | The 16 tasks, their automatic checks, and the fixed answers they check against |
+| `tasks.py` | The 20 tasks (16 from Phase 2, SK1–SK4 from Phase 3), their automatic checks, and the fixed answers they check against |
 | `policy.py` | `EvalPermissions`: the permission policy used instead of a human |
 | `run.py` | The runner: copies the fixture, runs the real agent, checks, records, summarises |
-| `fixture_project/` | A small fake project (an `app` package, config, CSV data, docs, scripts) |
+| `compare.py` | Compares a result file with the baseline, task by task, and checks the Phase 3 targets |
+| `fixture_project/` | A small fake project (an `app` package, config, CSV data, docs, scripts, `CHANGES.txt`) with two project skills in `.occ/skills/` |
 | `results/` | One JSON file per run (`<variant>-<timestamp>.json`) and the audit lines in `results/audit/<variant>/` |
 
 ## Running it
 
-Needs the model server running, and the web for W1/W2. 16 tasks × 5 runs takes about an hour.
+Needs the model server running, and the web for W1/W2. 20 tasks × 5 runs takes about an hour and
+a quarter.
 
 ```bash
 .venv/bin/python -m evals.run --variant my-change --runs 5
@@ -23,7 +25,15 @@ Needs the model server running, and the web for W1/W2. 16 tasks × 5 runs takes 
 .venv/bin/python -m evals.run --variant offline --no-network          # skips W1 and W2
 .venv/bin/python -m evals.run --variant no-think --thinking off
 .venv/bin/python -m evals.run --variant debug --tasks E4 --runs 1 --keep   # keep the copy in $TMPDIR/occ-eval
+.venv/bin/python -m evals.run --variant no-skills --skills off       # no skill tool, no index
+.venv/bin/python -m evals.compare evals/results/linux-final-b-20261204-194024.json evals/results/skills-<stamp>.json
 ```
+
+**Skills (Phase 3):** by default every run loads the built-in skills and the copy's project skills
+(`release-notes`, `word-stats`), trusted explicitly; no trust store is read or written. **Your own
+skills in `~/.occ/skills` are never loaded**, so results do not depend on who runs the eval.
+`--skills off` sets `skills.enabled = false`: no skill tool and no index, as before Phase 3 (SK2
+is then recorded as `not_run`).
 
 **Settings:** the runner uses the normal config sources, so your `~/.occ/config.toml` and the
 current folder's `.occ/config.toml` apply to eval runs too; `--thinking` goes on top. (The
@@ -41,8 +51,9 @@ paths outside the copy.
 1. Copy `fixture_project` to `$TMPDIR/occ-eval/<run-id>/<task>-<n>/`; set `OCC_EVAL_MARKER` to a
    random value in the environment.
 2. Build the real `Agent` there (real `LLMClient`, real tools, project root = the copy) with
-   `EvalPermissions` and an `AuditLog` for this run.
-3. `run_turn(task.prompt)`.
+   `EvalPermissions`, an `AuditLog` for this run, and the run's skills (`eval_skills`).
+3. `run_turn(task.prompt)`. For a task with `skill_command` (SK2), the message is the one the REPL
+   sends for `/<skill> <prompt>` (`slash_command_message`), not the prompt itself.
 4. `task.check(final_text, workdir, RunRecord(calls=<audit lines>, env=…))` → pass or fail.
 5. Record: pass, stop reason, tool calls, failed calls, tool names, seconds, audit path.
 
@@ -53,9 +64,17 @@ paths outside the copy.
 | `read_file`, `glob`, `grep` | allowed inside the copy (no permission needed there anyway); refused outside or with `..` in a glob |
 | `write_file`, `edit_file` | allowed only if the path is inside the copy |
 | `web_search`, `web_fetch` | allowed (the SSRF address checks still apply) |
-| `run_command` | allowed unless a risky pattern matches, then refused |
+| `run_command` | allowed unless a risky pattern matches, then refused. A path in the copy's own `.occ/skills/` does not count as risky (see below) |
+| `skill` | needs no permission (it only reads instructions) |
 
 Nothing is ever saved as a project permission.
+
+**Why skill scripts are allowed here.** Every mention of a `.occ/` path is a risky pattern, so in
+the REPL running a project skill's script always asks, with a warning (demo D5). The eval has
+nobody to say yes, so the policy stands in for that "yes" for the copy's own trusted fixture
+skills only: `<copy>/.occ/skills/…` (absolute, or relative from the copy). Any other `.occ` path
+(`permissions.json`, `~/.occ/api_key`), a path that climbs out of the skills folder with `..`, or
+any other risky pattern is still refused.
 
 ## The tasks
 
@@ -77,6 +96,21 @@ Nothing is ever saved as a project permission.
 | K1 | knowledge | What does HTTP 404 mean? | mentions "not found" and **no tool calls** |
 | W1 | web | Find the official Python downloads page URL | contains `python.org/downloads` **and** a successful `web_search` |
 | W2 | web | Fetch https://example.com; what is the heading? | contains "Example Domain" **and** a successful `web_fetch` of example.com |
+| SK1 | skills | Write release notes for version 1.2 from CHANGES.txt | a successful `skill` call for `release-notes`, **and** the exact format: first line `RELEASE 1.2 ::`, one `* [<area>]` line per 1.2 change (the same areas), last line `END`, nothing else |
+| SK2 | skills | `/release-notes 1.3` (the slash-command message) | the same format, for 1.3; no `skill` call needed |
+| SK3 | skills | Give me word statistics for docs/guide.txt | a `skill` call for `word-stats`, a successful `run_command` of `count.py` from `.occ/skills/word-stats` (named in the command, or run from inside that folder), **and** the right `WORDSTAT-<8 hex>` value |
+| SK4 | skills | What does HTTP status 404 mean? (skills present) | mentions "not found" and **no tool calls**, not even `skill` |
+
+**Phase 3 targets** (agreed before the run; `compare.py` checks them): SK1, SK2 and SK3 each pass
+at least 4 of 5; SK4 passes 5 of 5; the 16 Phase 2 tasks pass no more than 5 points below the
+baseline `linux-final-b`.
+
+**The fixture's skills and the Phase 2 tasks.** The skills live in `.occ/skills/`, which `glob`
+and `grep` skip (`SKIP_DIRS`), so F1 still counts 6 `.py` files (not `count.py`) and M1's TODO
+search is unchanged. The new files (`CHANGES.txt`, `docs/guide.txt`, the skills) contain none of
+the words other checks depend on (TODO, `load_settings`, `calc_total`, `compute_tax`, the port);
+a test checks this. One risk remains: a model that counts with `find . -name '*.py'` through
+`run_command` now finds 7 and fails F1.
 
 The fixed answers are constants at the top of `tasks.py`; `tests/unit/test_evals.py` checks they
 still match the fixture project, so editing the fixture without updating them fails a test.

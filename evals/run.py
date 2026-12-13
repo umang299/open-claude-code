@@ -40,10 +40,14 @@ from occ.config import (
     load_config,
 )
 from occ.llm.client import ChatModel, LLMClient, LLMError
+from occ.skills.registry import SkillRegistry
+from occ.skills.session import SkillLoader
 from occ.tools.registry import ToolRegistry, default_tools
+from occ.tools.skill import slash_command_message
 
 RESULTS_DIR: Path = Path(__file__).resolve().parent / "results"
 WORK_ROOT: Path = Path(tempfile.gettempdir()) / "occ-eval"
+NO_USER_SKILLS: Path = Path("/nonexistent/occ-eval-user-skills")  # the eval loads no user skills
 
 
 @dataclass
@@ -75,6 +79,31 @@ class RunResult:
     seconds: float
     audit_path: str
     error: str | None = None
+
+
+def eval_skills(cfg: OccConfig, run_dir: Path) -> SkillRegistry:
+    """Load the skills of one run: the built-in ones and the run copy's project skills.
+
+    The project's skills are trusted explicitly (`trust_flag`) and no trust store is read or
+    written. The user's own skills (~/.occ/skills) are left out, so the results do not depend
+    on who runs the eval. With `skills.enabled = false` (`--skills off`) there are none.
+
+    Args:
+        cfg: The configuration (`skills`).
+        run_dir: The run's copy of the fixture project.
+
+    Returns:
+        The run's skills.
+    """
+    loaded = SkillLoader(
+        cfg.skills,
+        project_root=run_dir,
+        trust=None,
+        ask=None,
+        trust_flag=True,
+        user_dir=NO_USER_SKILLS,
+    ).load()
+    return SkillRegistry(loaded.skills)
 
 
 def copy_fixture(destination: Path) -> None:
@@ -137,9 +166,28 @@ def run_once(
         cwd=run_dir,
         project_root=run_dir,
         audit=audit,
+        skills=eval_skills(cfg, run_dir),
     )
+    prompt = task.prompt
+    if task.skill_command is not None:
+        skill = agent.skills.get(task.skill_command)
+        if skill is None:
+            return RunResult(
+                task=task.id,
+                category=task.category,
+                run=run_no,
+                passed=False,
+                stop_reason="not_run",
+                tool_calls=0,
+                failed_tool_calls=0,
+                tools_used=[],
+                seconds=0.0,
+                audit_path=str(audit_path),
+                error=f"the skill {task.skill_command!r} is not loaded (skills off?)",
+            )
+        prompt = slash_command_message(skill, task.prompt, agent.skill_output_limit)
     started = time.monotonic()
-    outcome = agent.run_turn(task.prompt)
+    outcome = agent.run_turn(prompt)
     seconds = time.monotonic() - started
 
     calls = _read_audit(audit_path)
@@ -213,6 +261,7 @@ def run_suite(
             "shell": "bash",
             "platform": "linux",
             "thinking": cfg.agent.thinking,
+            "skills": eval_skills(cfg, FIXTURE).names(),
             "runs_per_task": runs,
             "tasks": [task.id for task in tasks],
         },
@@ -322,13 +371,14 @@ def _select_tasks(ids: str | None, no_network: bool) -> tuple[list[Task], list[s
     return [task for task in chosen if not task.needs_network], skipped
 
 
-def _config(thinking: str | None) -> OccConfig:
-    """Load the normal config sources, with `--thinking` on top.
+def _config(thinking: str | None, skills: str | None = None) -> OccConfig:
+    """Load the normal config sources, with `--thinking` and `--skills` on top.
 
     The user and project files apply too, so a personal setting does affect an eval run.
 
     Args:
         thinking: 'on', 'off', or None to keep the config value.
+        skills: 'on', 'off', or None to keep `skills.enabled` (on by default).
 
     Returns:
         The configuration.
@@ -339,6 +389,8 @@ def _config(thinking: str | None) -> OccConfig:
     overrides: dict[str, dict[str, object]] = {}
     if thinking:
         overrides["agent"] = {"thinking": thinking == "on"}
+    if skills:
+        overrides["skills"] = {"enabled": skills == "on"}
     return load_config(
         default_user_config_path(), default_project_config_path(Path.cwd()), overrides
     )
@@ -363,10 +415,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-network", action="store_true", help="skip the web tasks (W1, W2)")
     parser.add_argument("--keep", action="store_true", help="keep the run copies in $TMPDIR")
     parser.add_argument("--thinking", choices=["on", "off"], help="thinking for this variant")
+    parser.add_argument(
+        "--skills",
+        choices=["on", "off"],
+        help="load the built-in and fixture skills (default: skills.enabled, which is on)",
+    )
     args = parser.parse_args(argv)
 
     try:
-        cfg = _config(args.thinking)
+        cfg = _config(args.thinking, args.skills)
     except ConfigError as exc:
         print(exc, file=sys.stderr)
         return 1

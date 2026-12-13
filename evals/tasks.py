@@ -1,4 +1,6 @@
-"""The eval tasks (Phase 2, T4): 16 realistic jobs, each with an automatic pass/fail check.
+"""The eval tasks: 20 realistic jobs, each with an automatic pass/fail check.
+
+The 16 Phase 2 tasks (T4) plus the four skills tasks SK1-SK4 (Phase 3 T6).
 
 Every answer a check needs is fixed and known. The numbers below describe the fixture project in
 evals/fixture_project/; a unit test checks that they still match it. A check gets the final answer
@@ -15,6 +17,7 @@ The other constants are the fixed answers the checks compare with.
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -35,6 +38,11 @@ HELLO_MARKER: str = "OCC-4471"  # printed by scripts/hello.py, not written in it
 PYTHON_DOWNLOADS: str = "python.org/downloads"
 EXAMPLE_HEADING: str = "Example Domain"
 NOT_FOUND_WORD: str = "not found"
+# Skills (Phase 3 T6). The fixture's .occ/skills holds release-notes and word-stats.
+CHANGES_FILE: str = "CHANGES.txt"
+WORD_STATS_FILE: str = "docs/guide.txt"
+WORD_STATS_SKILL_DIR: str = ".occ/skills/word-stats"
+PROJECT_SKILLS: tuple[str, ...] = ("release-notes", "word-stats")
 
 
 @dataclass(frozen=True)
@@ -63,6 +71,8 @@ class Task:
         prompt: What the user asks.
         check: Decides pass or fail.
         needs_network: True if the task needs the internet (skipped by --no-network).
+        skill_command: Run as `/<skill_command> <prompt>`: the runner sends the slash-command
+            message the REPL would send (Phase 3 T4), instead of the prompt itself.
     """
 
     id: str
@@ -70,6 +80,7 @@ class Task:
     prompt: str
     check: Check
     needs_network: bool = False
+    skill_command: str | None = None
 
 
 def _has_number(text: str, number: int) -> bool:
@@ -387,6 +398,152 @@ def check_w2(answer: str, workdir: Path, audit: RunRecord) -> bool:
     return EXAMPLE_HEADING.lower() in answer.lower() and bool(fetched)
 
 
+# --- skills (Phase 3 T6) -------------------------------------------------------------------------
+
+
+def release_changes(workdir: Path) -> dict[str, list[str]]:
+    """Read the changes per version from the run copy's CHANGES.txt.
+
+    Args:
+        workdir: The run's working copy of the fixture project.
+
+    Returns:
+        Version -> the area of each change, in file order ('## 1.2', then '- billing: ...').
+    """
+    text = _read(workdir / CHANGES_FILE) or ""
+    changes: dict[str, list[str]] = {}
+    version: str | None = None
+    for line in text.splitlines():
+        if line.startswith("## "):
+            version = line[3:].strip()
+            changes[version] = []
+        elif version is not None and (match := re.match(r"^- ([\w-]+):", line)):
+            changes[version].append(match.group(1))
+    return changes
+
+
+def release_notes_ok(answer: str, workdir: Path, version: str) -> bool:
+    """Check the release-notes skill's format, which the model would not produce by itself.
+
+    The first line is exactly `RELEASE <version> ::`, then one `* [<area>] ...` line per change
+    in that version's section (the same areas), and the last line is exactly `END`. Blank lines
+    are ignored; anything else (a title, a code fence) fails.
+
+    Args:
+        answer: The model's final answer text.
+        workdir: The run's working copy (its CHANGES.txt).
+        version: The version asked for.
+
+    Returns:
+        True if the format is exact.
+    """
+    expected = release_changes(workdir).get(version)
+    lines = [line.strip() for line in answer.strip().splitlines() if line.strip()]
+    if not expected or len(lines) < 2:
+        return False
+    if lines[0] != f"RELEASE {version} ::" or lines[-1] != "END":
+        return False
+    middle = lines[1:-1]
+    areas = [re.match(r"^\* \[([\w-]+)\]", line) for line in middle]
+    if not all(areas):
+        return False
+    return sorted(match.group(1) for match in areas if match) == sorted(expected)
+
+
+def _skill_called(record: RunRecord, name: str) -> bool:
+    """Check that the run loaded a skill with the skill tool.
+
+    Args:
+        record: The run's tool calls.
+        name: The skill's name.
+
+    Returns:
+        True if a successful `skill` call named it (case and spaces ignored, as the tool does).
+    """
+    return any(
+        str((call.get("args") or {}).get("name", "")).strip().lstrip("/").lower() == name
+        for call in _succeeded(record, "skill")
+    )
+
+
+def word_stats_value(workdir: Path) -> str:
+    """Compute what the word-stats script prints for the task's file.
+
+    Args:
+        workdir: The run's working copy of the fixture project.
+
+    Returns:
+        'WORDSTAT-' and the first 8 hex characters of the SHA-256 of the file's text.
+    """
+    text = (workdir / WORD_STATS_FILE).read_bytes().decode("utf-8")
+    return "WORDSTAT-" + hashlib.sha256(text.encode("utf-8")).hexdigest()[:8]
+
+
+def check_sk1(answer: str, workdir: Path, audit: RunRecord) -> bool:
+    """The model loaded release-notes with the skill tool, and the answer has its format (1.2).
+
+    Args:
+        answer: The model's final answer text.
+        workdir: The run's working copy of the fixture project.
+        audit: The run's tool calls and environment.
+
+    Returns:
+        True if the run passed.
+    """
+    return _skill_called(audit, "release-notes") and release_notes_ok(answer, workdir, "1.2")
+
+
+def check_sk2(answer: str, workdir: Path, audit: RunRecord) -> bool:
+    """`/release-notes 1.3`: the answer has the skill's format for 1.3 (no skill call needed).
+
+    Args:
+        answer: The model's final answer text.
+        workdir: The run's working copy of the fixture project.
+        audit: The run's tool calls and environment.
+
+    Returns:
+        True if the run passed.
+    """
+    return release_notes_ok(answer, workdir, "1.3")
+
+
+def check_sk3(answer: str, workdir: Path, audit: RunRecord) -> bool:
+    """word-stats was loaded, its count.py ran from the skill folder, and the value is right.
+
+    The script counts as run "from the skill folder" when the command names
+    `.occ/skills/word-stats/count.py`, or names `count.py` while the shell is in that folder.
+
+    Args:
+        answer: The model's final answer text.
+        workdir: The run's working copy of the fixture project.
+        audit: The run's tool calls and environment.
+
+    Returns:
+        True if the run passed.
+    """
+    folder = WORD_STATS_SKILL_DIR
+    ran_script = any(
+        "count.py" in (command := str((call.get("args") or {}).get("command", "")))
+        and (f"{folder}/count.py" in command or str(call.get("cwd", "")).endswith(folder))
+        for call in _succeeded(audit, "run_command")
+    )
+    return _skill_called(audit, "word-stats") and ran_script and word_stats_value(workdir) in answer
+
+
+def check_sk4(answer: str, workdir: Path, audit: RunRecord) -> bool:
+    """With skills present, a knowledge question still uses no skill and no tool at all.
+
+    Args:
+        answer: The model's final answer text.
+        workdir: The run's working copy of the fixture project.
+        audit: The run's tool calls and environment.
+
+    Returns:
+        True if the run passed.
+    """
+    return NOT_FOUND_WORD in answer.lower() and len(audit.calls) == 0
+
+
 TASKS: tuple[Task, ...] = (
     Task("F1", "files", "How many .py files are in this project?", check_f1),
     Task("F2", "files", "Which file defines load_settings?", check_f2),
@@ -451,6 +608,16 @@ TASKS: tuple[Task, ...] = (
         check_w2,
         needs_network=True,
     ),
+    Task(
+        "SK1",
+        "skills",
+        "Write release notes for version 1.2 from CHANGES.txt",
+        check_sk1,
+    ),
+    # The runner sends the /release-notes slash-command message, with "1.3" as the request.
+    Task("SK2", "skills", "1.3", check_sk2, skill_command="release-notes"),
+    Task("SK3", "skills", f"Give me word statistics for {WORD_STATS_FILE}", check_sk3),
+    Task("SK4", "skills", "What does HTTP status 404 mean?", check_sk4),
 )
 
 

@@ -7,5 +7,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .occ/
+# ...except the eval fixture's: its project skills are test data (Phase 3 T6).
+!evals/fixture_project/.occ/
 evals/results/audit/
 content/

@@ -1,0 +1,19 @@
+Shop tools: changes by version
+
+## 1.4
+- billing: show the tax amount on its own line
+- utils: read large CSV files faster
+
+## 1.3
+- billing: round invoice totals to two decimal places
+- settings: allow the log level to be set in the config file
+- docs: fix a spelling mistake in the notes
+
+## 1.2
+- billing: add sales tax to every invoice
+- utils: add a helper that parses CSV rows
+- data: add customers.csv as sample data
+- tests: add tests for the billing module
+
+## 1.1
+- app: first release

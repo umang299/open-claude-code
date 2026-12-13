@@ -14,6 +14,7 @@ from evals.run import copy_fixture, run_suite, summarize
 from occ.config import OccConfig
 from occ.tools.base import ToolContext
 from occ.tools.files import (
+    SKIP_DIRS,
     EditFileArgs,
     EditFileTool,
     GlobArgs,
@@ -47,7 +48,11 @@ def check(task_id: str, answer: str, workdir: Path, audit: t.RunRecord = NO_AUDI
 
 def test_fixture_facts_match_the_constants() -> None:
     fixture = t.FIXTURE
-    py_files = [p for p in fixture.rglob("*.py")]
+    # Counted as the glob tool counts: not inside .occ and the other SKIP_DIRS (the fixture's
+    # .occ/skills/word-stats/count.py belongs to a skill, not to the project's code).
+    py_files = [
+        p for p in fixture.rglob("*.py") if not SKIP_DIRS & set(p.relative_to(fixture).parts)
+    ]
     assert len(py_files) == t.PY_FILE_COUNT
 
     assert f'"port": {t.CONFIG_PORT}' in (fixture / "config" / "app.json").read_text("utf-8")
@@ -212,12 +217,20 @@ def test_k1_needs_not_found_and_no_tool_calls(workdir: Path) -> None:
     assert check("K1", "404 means the server failed.", workdir) is False
 
 
-def test_a_task_table_has_the_sixteen_ids_in_the_spec_order() -> None:
+def test_a_task_table_has_the_twenty_ids_in_the_spec_order() -> None:
     ids = [task.id for task in t.TASKS]
     assert ids == [
         "F1", "F2", "F3", "F4", "F5", "E1", "E2", "E3", "E4",
         "S1", "S2", "M1", "M2", "K1", "W1", "W2",
+        "SK1", "SK2", "SK3", "SK4",
     ]  # fmt: skip
+    assert [task.id for task in t.TASKS if task.category == "skills"] == [
+        "SK1",
+        "SK2",
+        "SK3",
+        "SK4",
+    ]
+    assert [task.id for task in t.TASKS if task.skill_command] == ["SK2"]
     assert [task.id for task in t.TASKS if task.needs_network] == ["W1", "W2"]
 
 
@@ -258,7 +271,7 @@ def test_policy_never_saves_anything(workdir: Path) -> None:
     policy = EvalPermissions()
     policy.check(RunCommandTool(), RunCommandArgs(command="ls -la"), ctx)
     assert policy.allowed_keys() == {}
-    assert not (workdir / ".occ").exists()
+    assert not (workdir / ".occ" / "permissions.json").exists()
 
 
 # --- the runner, end to end with a fake model -----------------------------------------------
@@ -317,5 +330,311 @@ def test_no_network_selection_drops_only_the_web_tasks() -> None:
     tasks, skipped = _select_tasks(None, no_network=True)
     assert skipped == ["W1", "W2"]
     assert all(not task.needs_network for task in tasks)
-    assert len(tasks) == 14
+    assert len(tasks) == 18
     assert re.match(r"^F", tasks[0].id)
+
+
+# --- skills tasks SK1-SK4 (Phase 3 T6) ------------------------------------------------------
+
+RELEASE_12 = (
+    "RELEASE 1.2 ::\n"
+    "* [billing] add sales tax to every invoice\n"
+    "* [utils] add a helper that parses CSV rows\n"
+    "* [data] add customers.csv as sample data\n"
+    "* [tests] add tests for the billing module\n"
+    "END"
+)
+RELEASE_13 = (
+    "RELEASE 1.3 ::\n"
+    "* [billing] round invoice totals to two decimal places\n"
+    "* [settings] allow the log level to be set in the config file\n"
+    "* [docs] fix a spelling mistake in the notes\n"
+    "END"
+)
+
+
+def skill_call(name: str, is_error: bool = False) -> dict[str, object]:
+    return {"tool": "skill", "args": {"name": name}, "is_error": is_error}
+
+
+def command_call(command: str, cwd: str = "/w", is_error: bool = False) -> dict[str, object]:
+    return {"tool": "run_command", "args": {"command": command}, "cwd": cwd, "is_error": is_error}
+
+
+def test_the_fixture_has_the_two_project_skills_and_they_load_cleanly() -> None:
+    from occ.skills.loader import scan_skills_dir
+
+    skills, issues = scan_skills_dir(t.FIXTURE / ".occ" / "skills", "project")
+
+    assert issues == []
+    assert tuple(skill.name for skill in skills) == t.PROJECT_SKILLS
+    by_name = {skill.name: skill for skill in skills}
+    assert by_name["release-notes"].description == (
+        "Write release notes from CHANGES.txt. Use when the user asks for release notes or a "
+        "changelog summary."
+    )
+    assert by_name["word-stats"].description == (
+        "Count word statistics for a text file. Use when the user asks for word statistics."
+    )
+    assert "count.py" in by_name["word-stats"].body
+
+
+def test_the_new_fixture_files_do_not_disturb_the_phase_2_tasks() -> None:
+    new_text = "\n".join(
+        (t.FIXTURE / name).read_text("utf-8") for name in ("CHANGES.txt", t.WORD_STATS_FILE)
+    )
+    skills_text = "\n".join(
+        p.read_text("utf-8") for p in (t.FIXTURE / ".occ").rglob("*") if p.is_file()
+    )
+    for word in ("TODO", "load_settings", "calc_total", "compute_tax", str(t.CONFIG_PORT)):
+        assert word not in new_text, word
+        assert word not in skills_text, word
+
+
+def test_changes_txt_has_the_versions_the_tasks_and_demos_ask_for(workdir: Path) -> None:
+    changes = t.release_changes(workdir)
+    assert changes["1.2"] == ["billing", "utils", "data", "tests"]
+    assert changes["1.3"] == ["billing", "settings", "docs"]
+    assert changes["1.4"] == ["billing", "utils"]  # demo D4
+
+
+def test_count_py_prints_the_value_the_check_expects(workdir: Path) -> None:
+    import subprocess
+    import sys
+
+    script = workdir / t.WORD_STATS_SKILL_DIR / "count.py"
+    result = subprocess.run(
+        [sys.executable, str(script), t.WORD_STATS_FILE],
+        cwd=workdir,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=True,
+    )
+
+    expected = t.word_stats_value(workdir)
+    assert re.fullmatch(r"WORDSTAT-[0-9a-f]{8}", expected)
+    assert result.stdout.splitlines()[-1] == expected
+    assert expected not in (workdir / t.WORD_STATS_FILE).read_text("utf-8")
+    assert expected not in script.read_text("utf-8")  # the model cannot read it off the script
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        (RELEASE_12, True),
+        ("\n" + RELEASE_12 + "\n\n", True),  # surrounding blank lines are fine
+        (RELEASE_12.replace("\n* [utils]", "\n\n* [utils]"), True),  # so are blank lines inside
+        ("Here are the notes:\n" + RELEASE_12, False),
+        ("```\n" + RELEASE_12 + "\n```", False),
+        (RELEASE_12.replace("RELEASE 1.2 ::", "RELEASE 1.2:"), False),
+        (RELEASE_12.replace("RELEASE 1.2 ::", "RELEASE 1.3 ::"), False),
+        (RELEASE_12.replace("\nEND", "\nEND."), False),
+        (RELEASE_12.replace("* [data] add customers.csv as sample data\n", ""), False),
+        (RELEASE_12.replace("* [data]", "- [data]"), False),
+        (RELEASE_12.replace("* [data]", "* [stuff]"), False),
+        (RELEASE_12 + "\nThat is all.", False),
+    ],
+)
+def test_sk1_needs_the_skill_call_and_the_exact_format(
+    answer: str, expected: bool, workdir: Path
+) -> None:
+    called = t.RunRecord(calls=[skill_call("release-notes")], env={})
+
+    assert check("SK1", answer, workdir, called) is expected
+
+
+def test_sk1_fails_without_a_successful_skill_call(workdir: Path) -> None:
+    assert check("SK1", RELEASE_12, workdir) is False
+    failed = t.RunRecord(calls=[skill_call("release-notes", is_error=True)], env={})
+    assert check("SK1", RELEASE_12, workdir, failed) is False
+    other = t.RunRecord(calls=[skill_call("word-stats")], env={})
+    assert check("SK1", RELEASE_12, workdir, other) is False
+    slipped = t.RunRecord(calls=[skill_call(" Release-Notes ")], env={})
+    assert check("SK1", RELEASE_12, workdir, slipped) is True  # the tool accepts this too
+
+
+def test_sk2_needs_the_format_for_1_3_and_no_skill_call(workdir: Path) -> None:
+    assert check("SK2", RELEASE_13, workdir) is True
+    assert check("SK2", RELEASE_12, workdir) is False
+
+
+def test_sk3_needs_the_skill_the_script_from_its_folder_and_the_value(workdir: Path) -> None:
+    value = t.word_stats_value(workdir)
+    folder = workdir / t.WORD_STATS_SKILL_DIR
+    absolute = command_call(f"python3 {folder}/count.py docs/guide.txt")
+    relative = command_call("python3 .occ/skills/word-stats/count.py docs/guide.txt")
+    from_inside = command_call("python3 count.py ../../../docs/guide.txt", cwd=str(folder))
+    answer = f"words: 98\n{value}"
+
+    for script in (absolute, relative, from_inside):
+        record = t.RunRecord(calls=[skill_call("word-stats"), script], env={})
+        assert check("SK3", answer, workdir, record) is True, script
+
+    good = t.RunRecord(calls=[skill_call("word-stats"), absolute], env={})
+    assert check("SK3", "WORDSTAT-00000000", workdir, good) is False  # a guessed value
+    no_skill = t.RunRecord(calls=[absolute], env={})
+    assert check("SK3", answer, workdir, no_skill) is False
+    no_script = t.RunRecord(calls=[skill_call("word-stats")], env={})
+    assert check("SK3", answer, workdir, no_script) is False
+    elsewhere = command_call("python3 /tmp/count.py docs/guide.txt")
+    copied = t.RunRecord(calls=[skill_call("word-stats"), elsewhere], env={})
+    assert check("SK3", answer, workdir, copied) is False
+    failed_run = command_call(f"python3 {folder}/count.py docs/guide.txt", is_error=True)
+    failed = t.RunRecord(calls=[skill_call("word-stats"), failed_run], env={})
+    assert check("SK3", answer, workdir, failed) is False
+
+
+def test_sk4_needs_not_found_and_no_tool_calls_not_even_a_skill(workdir: Path) -> None:
+    assert check("SK4", "404 means the page was not found.", workdir) is True
+    loaded = t.RunRecord(calls=[skill_call("web-research")], env={})
+    assert check("SK4", "404 means not found.", workdir, loaded) is False
+
+
+def test_policy_lets_the_run_copy_run_its_own_skill_scripts(workdir: Path) -> None:
+    ctx = ToolContext(cwd=workdir, config=OccConfig(), project_root=workdir)
+    policy = EvalPermissions()
+    tool = RunCommandTool()
+
+    def allowed(command: str) -> bool:
+        return policy.check(tool, RunCommandArgs(command=command), ctx).allowed
+
+    folder = workdir / ".occ" / "skills" / "word-stats"
+    assert allowed(f"python3 {folder}/count.py docs/guide.txt")
+    assert allowed("python3 .occ/skills/word-stats/count.py docs/guide.txt")
+    assert allowed("cd .occ/skills/word-stats && python3 count.py ../../../docs/guide.txt")
+    assert not allowed("cat .occ/permissions.json")
+    assert not allowed("cat .occ/skills/../permissions.json")
+    assert not allowed("cat ~/.occ/api_key")
+    assert not allowed(f"cat {workdir}/.occ/skills/../permissions.json")
+    assert not allowed(f"python3 {folder}/count.py x; rm -rf /tmp/y")
+    assert not allowed("python3 /elsewhere/.occ/skills/x/run.py")
+
+
+def test_the_runner_loads_the_skills_and_sends_the_slash_command_message(
+    tmp_path: Path,
+) -> None:
+    llm = FakeLLM()
+    llm.script(
+        turn(content=RELEASE_13),  # SK2: /release-notes 1.3
+        turn(tool_calls=[call("skill", {"name": "release-notes"}, id="s1")]),  # SK1
+        turn(content=RELEASE_12),
+    )
+
+    report = run_suite(
+        llm,
+        OccConfig(),
+        [t.task_by_id("SK2"), t.task_by_id("SK1")],
+        1,
+        variant="fake",
+        work_root=tmp_path / "work",
+        audit_root=tmp_path / "audit",
+    )
+
+    runs = report["runs"]
+    assert [(r["task"], r["passed"]) for r in runs] == [("SK2", True), ("SK1", True)], runs
+    sk2_message = next(m for m in llm.requests[0]["messages"] if m["role"] == "user")["content"]
+    assert sk2_message.startswith('Use the skill "release-notes" for this request.')
+    assert sk2_message.endswith("Request: 1.3")
+    system = llm.requests[0]["messages"][0]["content"]
+    for name in ("release-notes", "word-stats", "web-research", "python-project-scaffold"):
+        assert f"- {name}:" in system
+    assert [tool["function"]["name"] for tool in llm.requests[0]["tools"]][-1] == "skill"
+    assert report["config"]["skills"] == [
+        "python-project-scaffold", "release-notes", "web-research", "word-stats"
+    ]  # fmt: skip
+
+
+def test_the_runner_never_loads_the_users_own_skills(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from evals.run import eval_skills
+
+    mine = tmp_path / "home" / ".occ" / "skills" / "mine" / "SKILL.md"
+    mine.parent.mkdir(parents=True)
+    mine.write_text("---\nname: mine\ndescription: my own\n---\nx\n", encoding="utf-8")
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+
+    assert "mine" not in eval_skills(OccConfig(), t.FIXTURE).names()
+
+
+def test_skills_off_runs_without_skills_and_sk2_is_recorded_as_not_run(tmp_path: Path) -> None:
+    from occ.config import SkillsConfig
+
+    llm = FakeLLM()
+    llm.script(turn(content="404 means not found."))
+    cfg = OccConfig(skills=SkillsConfig(enabled=False))
+
+    report = run_suite(
+        llm,
+        cfg,
+        [t.task_by_id("SK2"), t.task_by_id("K1")],
+        1,
+        variant="fake",
+        work_root=tmp_path / "work",
+        audit_root=tmp_path / "audit",
+    )
+
+    sk2, k1 = report["runs"]
+    assert sk2["passed"] is False and sk2["stop_reason"] == "not_run"
+    assert "not loaded" in sk2["error"]
+    assert k1["passed"] is True
+    assert "Skills (" not in llm.requests[0]["messages"][0]["content"]
+    assert report["config"]["skills"] == []
+
+
+# --- evals/compare.py --------------------------------------------------------------------------
+
+
+def fake_report(variant: str, passes: dict[str, int], runs: int = 5) -> dict[str, object]:
+    return {
+        "variant": variant,
+        "runs": [
+            {"task": task, "passed": n < passed}
+            for task, passed in passes.items()
+            for n in range(runs)
+        ],
+    }
+
+
+def test_compare_meets_the_targets_when_they_are_met() -> None:
+    from evals.compare import compare
+
+    phase2 = {task.id: 5 for task in t.TASKS if task.category != "skills"}
+    base = fake_report("linux-final-b", phase2)
+    new = fake_report("skills", {**phase2, "F1": 4, "SK1": 4, "SK2": 5, "SK3": 4, "SK4": 5})
+
+    lines, ok = compare(base, new)
+
+    assert ok, lines
+    assert any(line.startswith("Phase 2 tasks: 100.0% -> 98.8%") for line in lines)
+    assert "SK1: 4/5 (at least 80%)  met" in lines
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"SK1": 3}, {"SK4": 4}, {"F1": 0, "F2": 0}],  # F1+F2 at 0: 10 of 80 runs lost, 12.5 points
+)
+def test_compare_reports_a_missed_target(change: dict[str, int]) -> None:
+    from evals.compare import compare
+
+    phase2 = {task.id: 5 for task in t.TASKS if task.category != "skills"}
+    base = fake_report("base", phase2)
+    new = fake_report("new", {**phase2, "SK1": 5, "SK2": 5, "SK3": 5, "SK4": 5, **change})
+
+    lines, ok = compare(base, new)
+
+    assert not ok
+    assert lines[-1] == "TARGETS MISSED"
+    assert any("MISSED" in line for line in lines[:-1])
+
+
+def test_compare_works_on_the_real_baseline_file() -> None:
+    import json
+
+    from evals.compare import per_task
+
+    path = next((t.FIXTURE.parent / "results").glob("linux-final-b-*.json"))
+    counts = per_task(json.loads(path.read_text(encoding="utf-8")))
+    assert set(counts) == {task.id for task in t.TASKS if task.category != "skills"}
+    assert all(total == 5 for _, total in counts.values())
