@@ -2,7 +2,7 @@
 
 `SkillLoader.load()` is called once at start-up and again by `/skills reload`. Each of the
 project's skills is decided on by itself (guide section 3.3, "Startup flow"), much like a tool
-permission:
+permission. A project skill loads only with the user's approval; there is no way around it.
 
 - **Trusted in this project** with the same fingerprint: it loads without asking.
 - **Changed since it was trusted**: it is removed from the trusted skills at once, and the user
@@ -11,15 +11,15 @@ permission:
   "project" stores its fingerprint, "session" loads it for this session only, "no" does not
   load it. The answer is remembered for the session, for that exact content, so
   `/skills reload` does not ask again unless the skill changed.
-- **Headless** (no `ask`): project skills load only with `--trust-project-skills`
-  (`trust_flag`), otherwise a notice says how many were skipped. The store is not consulted.
-- **The eval runner** passes `trust_flag=True` and no store, so it never writes the store.
+- **Headless** (no `ask`): only the skills trusted in this project load. A notice names the
+  skipped ones and says to approve them in the REPL.
+- **The eval runner** asks the user once, at its start, and passes an `ask` that answers from
+  that approval (by fingerprint). It uses no store.
 
 Attributes:
     TrustAnswer: The user's answer about one skill.
     AskTrust: The prompt: gets the skills to ask about, returns one answer for each.
     PROJECT_SKILLS_LABEL: How the project's skills folder is shown to the user.
-    TRUST_FLAG: The command-line option that trusts the project's skills without asking.
 """
 
 from __future__ import annotations
@@ -41,7 +41,6 @@ log = logging.getLogger(__name__)
 TrustAnswer = Literal["session", "project", "no"]
 
 PROJECT_SKILLS_LABEL: str = ".occ/skills"
-TRUST_FLAG: str = "--trust-project-skills"
 _FILES_SHOWN: int = 10
 
 
@@ -55,6 +54,7 @@ class SkillTrustRequest:
         location: Its folder, as shown to the user (".occ/skills/<folder>").
         files: The entries of its folder, "/" after a folder name.
         changed: Whether it was trusted before with different content.
+        fingerprint: The content being asked about (`fingerprint_skill`).
     """
 
     name: str
@@ -62,6 +62,7 @@ class SkillTrustRequest:
     location: str
     files: list[str]
     changed: bool
+    fingerprint: str
 
 
 AskTrust = Callable[[list[SkillTrustRequest]], list[TrustAnswer]]
@@ -104,7 +105,6 @@ class SkillLoader:
         project_root: Path,
         trust: ProjectTrust | None,
         ask: AskTrust | None,
-        trust_flag: bool = False,
         builtin_dir: Path = BUILTIN_SKILLS_DIR,
         user_dir: Path | None = None,
     ) -> None:
@@ -114,8 +114,8 @@ class SkillLoader:
             cfg: The skills configuration.
             project_root: The project folder; its skills are in <project>/.occ/skills.
             trust: The trust store, or None to never read or write one (the eval runner).
-            ask: The REPL's trust prompt, or None in headless mode.
-            trust_flag: Load the project's skills without asking (`--trust-project-skills`).
+            ask: The trust prompt (the REPL's, or the eval's recorded approval), or None in
+                headless mode: then only the skills trusted in this project load.
             builtin_dir: The built-in skills; tests pass their own.
             user_dir: The user's skills; defaults to `cfg.user_dir`, with ~ expanded.
         """
@@ -123,7 +123,6 @@ class SkillLoader:
         self._project_root = project_root
         self._trust = trust
         self._ask = ask
-        self._trust_flag = trust_flag
         self._builtin_dir = builtin_dir
         self._user_dir = user_dir if user_dir is not None else Path(cfg.user_dir).expanduser()
         # (folder, fingerprint) -> this session's answer, so a reload does not ask again.
@@ -189,16 +188,6 @@ class SkillLoader:
         candidates = _candidates(directory)
         if not candidates:
             return {}
-        if self._trust_flag:
-            return {c.folder: c.fingerprint for c in candidates}
-        if self._ask is None:
-            count = len(candidates)
-            notices.append(
-                f"skipped {count} project skill{'s' if count != 1 else ''} in "
-                f"{PROJECT_SKILLS_LABEL} (not trusted); use {TRUST_FLAG} to load "
-                f"{'them' if count != 1 else 'it'}"
-            )
-            return {}
 
         stored: dict[str, str] = {}
         if self._trust is not None:
@@ -220,7 +209,17 @@ class SkillLoader:
             else:
                 self._apply(candidate, answer, allowed, keep)
 
-        if to_ask:
+        if to_ask and self._ask is None:
+            # Headless: nobody can approve them now. Changed ones still leave the store below.
+            count = len(to_ask)
+            notices.append(
+                f"skipped {count} project skill{'s' if count != 1 else ''} in "
+                f"{PROJECT_SKILLS_LABEL} that {'are' if count != 1 else 'is'} not trusted: "
+                f"{', '.join(sorted(c.skill.name for c in to_ask))}; start occ in this project "
+                "and answer p to trust "
+                f"{'them' if count != 1 else 'it'}"
+            )
+        elif to_ask and self._ask is not None:
             requests = [_request(c, changed=c.folder in stored) for c in to_ask]
             answers = self._ask(requests)
             for candidate, answer in zip(to_ask, answers, strict=True):
@@ -317,4 +316,5 @@ def _request(candidate: _Candidate, *, changed: bool) -> SkillTrustRequest:
         location=f"{PROJECT_SKILLS_LABEL}/{candidate.folder}",
         files=files,
         changed=changed,
+        fingerprint=candidate.fingerprint,
     )

@@ -73,6 +73,8 @@ class Task:
         needs_network: True if the task needs the internet (skipped by --no-network).
         skill_command: Run as `/<skill_command> <prompt>`: the runner sends the slash-command
             message the REPL would send (Phase 3 T4), instead of the prompt itself.
+        needs_project_skills: True if the task needs the fixture's project skills, which the
+            user approves at the start of the eval; without that approval it is not run.
     """
 
     id: str
@@ -81,6 +83,7 @@ class Task:
     check: Check
     needs_network: bool = False
     skill_command: str | None = None
+    needs_project_skills: bool = False
 
 
 def _has_number(text: str, number: int) -> bool:
@@ -613,10 +616,24 @@ TASKS: tuple[Task, ...] = (
         "skills",
         "Write release notes for version 1.2 from CHANGES.txt",
         check_sk1,
+        needs_project_skills=True,
     ),
     # The runner sends the /release-notes slash-command message, with "1.3" as the request.
-    Task("SK2", "skills", "1.3", check_sk2, skill_command="release-notes"),
-    Task("SK3", "skills", f"Give me word statistics for {WORD_STATS_FILE}", check_sk3),
+    Task(
+        "SK2",
+        "skills",
+        "1.3",
+        check_sk2,
+        skill_command="release-notes",
+        needs_project_skills=True,
+    ),
+    Task(
+        "SK3",
+        "skills",
+        f"Give me word statistics for {WORD_STATS_FILE}",
+        check_sk3,
+        needs_project_skills=True,
+    ),
     Task("SK4", "skills", "What does HTTP status 404 mean?", check_sk4),
 )
 

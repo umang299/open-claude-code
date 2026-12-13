@@ -29,11 +29,16 @@ a quarter.
 .venv/bin/python -m evals.compare evals/results/linux-final-b-20261204-194024.json evals/results/skills-<stamp>.json
 ```
 
-**Skills (Phase 3):** by default every run loads the built-in skills and the copy's project skills
-(`release-notes`, `word-stats`), trusted explicitly; no trust store is read or written. **Your own
-skills in `~/.occ/skills` are never loaded**, so results do not depend on who runs the eval.
-`--skills off` sets `skills.enabled = false`: no skill tool and no index, as before Phase 3 (SK2
-is then recorded as `not_run`).
+**Skills (Phase 3):** every run loads the built-in skills. The fixture's project skills
+(`release-notes`, `word-stats`) load only with your approval: before the first run, the runner
+lists them with their files and asks `Load them in every run of this eval? [y] yes  [n] no`.
+Answer once and leave it running: each run copy then loads exactly the content you approved (by
+fingerprint), and nothing is stored. If you answer no, or the eval has no terminal (for example
+`nohup … < /dev/null`), SK1–SK3 are recorded as `not_run`. The report's
+`config.project_skills_approved` says which happened. **Your own skills in `~/.occ/skills` are
+never loaded**, so results do not depend on who runs the eval. `--skills off` sets
+`skills.enabled = false`: no skill tool and no index, as before Phase 3 (SK2 is then recorded as
+`not_run`, and nothing is asked).
 
 **Settings:** the runner uses the normal config sources, so your `~/.occ/config.toml` and the
 current folder's `.occ/config.toml` apply to eval runs too; `--thinking` goes on top. (The
@@ -71,10 +76,10 @@ Nothing is ever saved as a project permission.
 
 **Why skill scripts are allowed here.** Every mention of a `.occ/` path is a risky pattern, so in
 the REPL running a project skill's script always asks, with a warning (demo D5). The eval has
-nobody to say yes, so the policy stands in for that "yes" for the copy's own trusted fixture
-skills only: `<copy>/.occ/skills/…` (absolute, or relative from the copy). Any other `.occ` path
-(`permissions.json`, `~/.occ/api_key`), a path that climbs out of the skills folder with `..`, or
-any other risky pattern is still refused.
+nobody to say yes during a run, so the policy stands in for that "yes" for the scripts of the
+fixture skills you approved at the start only: `<copy>/.occ/skills/…` (absolute, or relative
+from the copy). Any other `.occ` path (`permissions.json`, `~/.occ/api_key`), a path that climbs
+out of the skills folder with `..`, or any other risky pattern is still refused.
 
 ## The tasks
 

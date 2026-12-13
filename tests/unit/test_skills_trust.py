@@ -576,41 +576,63 @@ def test_closed_input_means_no_for_every_skill_left(
 # --- headless and the eval runner -----------------------------------------------------------------
 
 
-def test_headless_without_the_flag_skips_project_skills_with_a_notice(
+def test_headless_skips_untrusted_project_skills_and_names_them(
     project: Path, store: ProjectTrust, tmp_path: Path
 ) -> None:
     result = loader(project, store, tmp_path, ask=None).load()
 
     assert names(result) == []
     assert result.notices == [
-        "skipped 2 project skills in .occ/skills (not trusted); "
-        "use --trust-project-skills to load them"
+        "skipped 2 project skills in .occ/skills that are not trusted: release-notes, "
+        "word-stats; start occ in this project and answer p to trust them"
     ]
 
 
-def test_headless_ignores_a_stored_trust_without_the_flag(
+def test_headless_loads_only_the_skills_trusted_in_the_project(
+    project: Path, store: ProjectTrust, tmp_path: Path
+) -> None:
+    store.set_trusted(project, {"word-stats": skill_print(project, "word-stats")})
+
+    result = loader(project, store, tmp_path, ask=None).load()
+
+    assert names(result) == ["word-stats"]
+    assert result.notices == [
+        "skipped 1 project skill in .occ/skills that is not trusted: release-notes; "
+        "start occ in this project and answer p to trust it"
+    ]
+
+
+def test_headless_skips_a_changed_skill_and_removes_its_trust(
     project: Path, store: ProjectTrust, tmp_path: Path
 ) -> None:
     store.set_trusted(project, {name: skill_print(project, name) for name in PAIR})
+    write_skill(project_skills_dir(project), "word-stats", body="changed")
 
-    assert names(loader(project, store, tmp_path, ask=None).load()) == []
+    result = loader(project, store, tmp_path, ask=None).load()
+
+    assert names(result) == ["release-notes"]
+    assert set(store.trusted(project)) == {"release-notes"}
 
 
-def test_the_flag_loads_every_project_skill_and_stores_nothing(
-    project: Path, store: ProjectTrust, tmp_path: Path
+def test_the_loader_has_no_way_to_skip_approval() -> None:
+    import inspect
+
+    assert "trust_flag" not in inspect.signature(SkillLoader).parameters
+    assert not hasattr(session_module, "TRUST_FLAG")
+
+
+def test_an_approval_by_fingerprint_loads_exactly_the_approved_content(
+    project: Path, tmp_path: Path
 ) -> None:
-    for ask in (None, never_ask):
-        result = loader(project, store, tmp_path, ask=ask, trust_flag=True).load()
+    """The eval's way: the user approved some content once; an `ask` answers from that."""
+    approved = {skill_print(project, "word-stats")}
 
-        assert names(result) == PAIR
-        assert result.notices == []
-    assert not store.path.exists()
+    def answer(requests: list[SkillTrustRequest]) -> list[TrustAnswer]:
+        return ["session" if r.fingerprint in approved else "no" for r in requests]
 
-
-def test_the_eval_setup_loads_without_any_store(project: Path, tmp_path: Path) -> None:
-    result = loader(project, None, tmp_path, ask=None, trust_flag=True).load()
-
-    assert names(result) == PAIR
+    assert names(loader(project, None, tmp_path, ask=answer).load()) == ["word-stats"]
+    write_skill(project_skills_dir(project), "word-stats", body="changed")
+    assert names(loader(project, None, tmp_path, ask=answer).load()) == []
     assert list(tmp_path.rglob("trusted_projects.json")) == []
 
 

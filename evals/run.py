@@ -22,7 +22,7 @@ import sys
 import tempfile
 import time
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -41,7 +41,7 @@ from occ.config import (
 )
 from occ.llm.client import ChatModel, LLMClient, LLMError
 from occ.skills.registry import SkillRegistry
-from occ.skills.session import SkillLoader
+from occ.skills.session import SkillLoader, SkillTrustRequest, TrustAnswer
 from occ.tools.registry import ToolRegistry, default_tools
 from occ.tools.skill import slash_command_message
 
@@ -81,27 +81,111 @@ class RunResult:
     error: str | None = None
 
 
-def eval_skills(cfg: OccConfig, run_dir: Path) -> SkillRegistry:
-    """Load the skills of one run: the built-in ones and the run copy's project skills.
+def fixture_skill_requests(cfg: OccConfig) -> list[SkillTrustRequest]:
+    """List the fixture's project skills, as the trust prompt would show them.
 
-    The project's skills are trusted explicitly (`trust_flag`) and no trust store is read or
-    written. The user's own skills (~/.occ/skills) are left out, so the results do not depend
-    on who runs the eval. With `skills.enabled = false` (`--skills off`) there are none.
+    Args:
+        cfg: The configuration (`skills`).
+
+    Returns:
+        One request per loadable fixture skill, with its fingerprint; none with skills off.
+    """
+    found: list[SkillTrustRequest] = []
+
+    def collect(requests: list[SkillTrustRequest]) -> list[TrustAnswer]:
+        """Record the requests and load nothing.
+
+        Args:
+            requests: The fixture's skills.
+
+        Returns:
+            "no" for each.
+        """
+        found.extend(requests)
+        return ["no"] * len(requests)
+
+    SkillLoader(
+        cfg.skills, project_root=FIXTURE, trust=None, ask=collect, user_dir=NO_USER_SKILLS
+    ).load()
+    return found
+
+
+def approve_fixture_skills(
+    cfg: OccConfig,
+    tasks: Sequence[Task],
+    *,
+    interactive: bool,
+    read: Callable[[str], str] = input,
+) -> frozenset[str]:
+    """Ask the user, once, whether the eval may load the fixture's project skills.
+
+    The answer covers every run of this eval: each run copy loads exactly the content approved
+    here (by fingerprint), and nothing else. Nothing is stored.
+
+    Args:
+        cfg: The configuration (`skills`).
+        tasks: The tasks to run; nothing is asked unless one needs the project skills.
+        interactive: Whether a user is there to answer (stdin is a terminal).
+        read: Reads the answer.
+
+    Returns:
+        The approved fingerprints; empty if nothing was approved.
+    """
+    if not cfg.skills.enabled or not any(task.needs_project_skills for task in tasks):
+        return frozenset()
+    requests = fixture_skill_requests(cfg)
+    if not requests:
+        return frozenset()
+    print(f"The skills tasks use {len(requests)} project skills of the fixture project:")
+    for request in requests:
+        print(f"  {request.name}  {request.location}  files: {', '.join(request.files)}")
+        print(f"    {request.description}")
+    needing = ", ".join(task.id for task in tasks if task.needs_project_skills)
+    if not interactive:
+        print(f"No terminal to approve them, so {needing} will not be run.")
+        return frozenset()
+    try:
+        answer = read("Load them in every run of this eval? [y] yes  [n] no ").strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        answer = "n"
+    if answer in ("y", "yes"):
+        return frozenset(request.fingerprint for request in requests)
+    print(f"Not approved, so {needing} will not be run.")
+    return frozenset()
+
+
+def eval_skills(
+    cfg: OccConfig, run_dir: Path, approved: frozenset[str] = frozenset()
+) -> SkillRegistry:
+    """Load the skills of one run: the built-in ones and the approved project skills.
+
+    A project skill loads only if the user approved exactly its content at the start of the
+    eval (`approve_fixture_skills`); no trust store is read or written. The user's own skills
+    (~/.occ/skills) are left out, so the results do not depend on who runs the eval. With
+    `skills.enabled = false` (`--skills off`) there are none.
 
     Args:
         cfg: The configuration (`skills`).
         run_dir: The run's copy of the fixture project.
+        approved: The fingerprints the user approved.
 
     Returns:
         The run's skills.
     """
+
+    def answer(requests: list[SkillTrustRequest]) -> list[TrustAnswer]:
+        """Answer from the user's approval at the start of the eval.
+
+        Args:
+            requests: The run copy's project skills.
+
+        Returns:
+            "session" for each approved skill, "no" for any other.
+        """
+        return ["session" if r.fingerprint in approved else "no" for r in requests]
+
     loaded = SkillLoader(
-        cfg.skills,
-        project_root=run_dir,
-        trust=None,
-        ask=None,
-        trust_flag=True,
-        user_dir=NO_USER_SKILLS,
+        cfg.skills, project_root=run_dir, trust=None, ask=answer, user_dir=NO_USER_SKILLS
     ).load()
     return SkillRegistry(loaded.skills)
 
@@ -136,6 +220,7 @@ def run_once(
     run_no: int,
     run_dir: Path,
     audit_path: Path,
+    approved: frozenset[str] = frozenset(),
 ) -> RunResult:
     """Run one task once, in its own copy of the project.
 
@@ -148,10 +233,37 @@ def run_once(
         run_no: The run number, from 1.
         run_dir: Where the project copy is made (must not exist).
         audit_path: Where the run's audit lines are written.
+        approved: The project-skill fingerprints the user approved at the start of the eval.
 
     Returns:
         The result. A failed answer, and a check that raises, are recorded, never raised.
     """
+
+    def not_run(reason: str) -> RunResult:
+        """Record a run that could not start.
+
+        Args:
+            reason: Why.
+
+        Returns:
+            A failed result with stop reason "not_run".
+        """
+        return RunResult(
+            task=task.id,
+            category=task.category,
+            run=run_no,
+            passed=False,
+            stop_reason="not_run",
+            tool_calls=0,
+            failed_tool_calls=0,
+            tools_used=[],
+            seconds=0.0,
+            audit_path=str(audit_path),
+            error=reason,
+        )
+
+    if task.needs_project_skills and cfg.skills.enabled and not approved:
+        return not_run("the fixture's project skills were not approved at the start of the eval")
     copy_fixture(run_dir)
     marker = secrets.token_hex(8)
     os.environ[ENV_MARKER_NAME] = marker  # the shell inherits it; S2 asks for it
@@ -166,25 +278,13 @@ def run_once(
         cwd=run_dir,
         project_root=run_dir,
         audit=audit,
-        skills=eval_skills(cfg, run_dir),
+        skills=eval_skills(cfg, run_dir, approved),
     )
     prompt = task.prompt
     if task.skill_command is not None:
         skill = agent.skills.get(task.skill_command)
         if skill is None:
-            return RunResult(
-                task=task.id,
-                category=task.category,
-                run=run_no,
-                passed=False,
-                stop_reason="not_run",
-                tool_calls=0,
-                failed_tool_calls=0,
-                tools_used=[],
-                seconds=0.0,
-                audit_path=str(audit_path),
-                error=f"the skill {task.skill_command!r} is not loaded (skills off?)",
-            )
+            return not_run(f"the skill {task.skill_command!r} is not loaded (skills off?)")
         prompt = slash_command_message(skill, task.prompt, agent.skill_output_limit)
     started = time.monotonic()
     outcome = agent.run_turn(prompt)
@@ -224,6 +324,7 @@ def run_suite(
     work_root: Path,
     audit_root: Path,
     keep: bool = False,
+    approved: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
     """Run every task several times and build the report.
 
@@ -236,6 +337,7 @@ def run_suite(
         work_root: Where the project copies are made.
         audit_root: Where the audit lines are written (under `<variant>/<timestamp>/`).
         keep: Keep the project copies instead of deleting them.
+        approved: The project-skill fingerprints the user approved (`approve_fixture_skills`).
 
     Returns:
         The report: variant, start time, config, every run, and the summary (the JSON file holds
@@ -249,7 +351,7 @@ def run_suite(
             for run_no in range(1, runs + 1):
                 run_dir = run_root / f"{task.id}-{run_no}"
                 audit_path = audit_root / variant / stamp / f"{task.id}-{run_no}.jsonl"
-                results.append(run_once(llm, cfg, task, run_no, run_dir, audit_path))
+                results.append(run_once(llm, cfg, task, run_no, run_dir, audit_path, approved))
                 print(_progress_line(results[-1]), flush=True)
     finally:
         if not keep:
@@ -261,7 +363,8 @@ def run_suite(
             "shell": "bash",
             "platform": "linux",
             "thinking": cfg.agent.thinking,
-            "skills": eval_skills(cfg, FIXTURE).names(),
+            "skills": eval_skills(cfg, FIXTURE, approved).names(),
+            "project_skills_approved": bool(approved),
             "runs_per_task": runs,
             "tasks": [task.id for task in tasks],
         },
@@ -434,6 +537,7 @@ def main(argv: list[str] | None = None) -> int:
     except LLMError as exc:
         print(f"the model server is not usable: {exc}", file=sys.stderr)
         return 1
+    approved = approve_fixture_skills(cfg, tasks, interactive=sys.stdin.isatty())
     try:
         report = run_suite(
             client,
@@ -444,6 +548,7 @@ def main(argv: list[str] | None = None) -> int:
             work_root=WORK_ROOT,
             audit_root=RESULTS_DIR / "audit",
             keep=args.keep,
+            approved=approved,
         )
     finally:
         client.close()

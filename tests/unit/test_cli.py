@@ -169,7 +169,7 @@ def _system_prompt(fake: FakeLLM) -> str:
     return str(fake.requests[0]["messages"][0]["content"])
 
 
-def test_headless_skips_project_skills_without_the_flag_and_says_so(
+def test_headless_skips_untrusted_project_skills_and_says_how_to_trust_them(
     monkeypatch: pytest.MonkeyPatch, fake_server: FakeLLM, tmp_path: Path
 ) -> None:
     monkeypatch.chdir(_project_with_a_skill(tmp_path / "proj"))
@@ -178,29 +178,42 @@ def test_headless_skips_project_skills_without_the_flag_and_says_so(
     result = runner.invoke(cli.app, ["-p", "write release notes for 1.2"])
 
     assert result.exit_code == 0
-    assert "skipped 1 project skill in .occ/skills (not trusted)" in result.stderr
-    assert "--trust-project-skills" in result.stderr
+    assert "skipped 1 project skill in .occ/skills that is not trusted" in result.stderr
+    assert "answer p to trust it" in result.stderr
     assert "release-notes" not in _system_prompt(fake_server)
     assert result.stdout.strip() == "done"
 
 
-def test_headless_loads_project_skills_with_the_flag(
+def test_the_trust_flag_no_longer_exists(fake_server: FakeLLM) -> None:
+    result = runner.invoke(cli.app, ["--trust-project-skills", "-p", "hi"])
+
+    assert result.exit_code == 2  # a usage error: unknown option
+    assert "--trust-project-skills" not in runner.invoke(cli.app, ["--help"]).stdout
+
+
+def test_repl_asks_and_p_trusts_the_skill_for_headless_runs(
     monkeypatch: pytest.MonkeyPatch, fake_server: FakeLLM, tmp_path: Path
 ) -> None:
     monkeypatch.chdir(_project_with_a_skill(tmp_path / "proj"))
+
+    first = runner.invoke(cli.app, [], input="p\n/exit\n")
+
+    assert first.exit_code == 0
+    assert "Load it?" in first.stdout
+    assert "skills 3" in first.stdout  # the project skill and the two built-in skills
+    assert (tmp_path / "trusted_projects.json").exists()
+
     fake_server.script(turn(content="done"))
+    headless = runner.invoke(cli.app, ["-p", "write release notes for 1.2"])
 
-    result = runner.invoke(cli.app, ["--trust-project-skills", "-p", "write release notes for 1.2"])
-
-    assert result.exit_code == 0
-    assert "skipped" not in result.stderr
+    assert headless.exit_code == 0
+    assert "skipped" not in headless.stderr
     assert "- release-notes: Write release notes." in _system_prompt(fake_server)
     tools = [tool["function"]["name"] for tool in fake_server.requests[0]["tools"]]
     assert tools[-1] == "skill"
-    assert not (tmp_path / "trusted_projects.json").exists()  # the flag does not store trust
 
 
-def test_repl_asks_about_project_skills_without_the_flag(
+def test_repl_no_loads_only_the_built_in_skills(
     monkeypatch: pytest.MonkeyPatch, fake_server: FakeLLM, tmp_path: Path
 ) -> None:
     monkeypatch.chdir(_project_with_a_skill(tmp_path / "proj"))
@@ -208,21 +221,8 @@ def test_repl_asks_about_project_skills_without_the_flag(
     result = runner.invoke(cli.app, [], input="n\n/exit\n")
 
     assert result.exit_code == 0
-    assert "Load it?" in result.stdout
     assert "skills 2" in result.stdout  # the two built-in skills only
-
-
-def test_repl_loads_project_skills_with_the_flag_without_asking(
-    monkeypatch: pytest.MonkeyPatch, fake_server: FakeLLM, tmp_path: Path
-) -> None:
-    monkeypatch.chdir(_project_with_a_skill(tmp_path / "proj"))
-
-    result = runner.invoke(cli.app, ["--trust-project-skills"], input="/exit\n")
-
-    assert result.exit_code == 0
-    assert "Load it?" not in result.stdout
-    assert "skills 3" in result.stdout  # the project skill and the two built-in skills
-    assert not (tmp_path / "trusted_projects.json").exists()  # the flag does not store trust
+    assert not (tmp_path / "trusted_projects.json").exists()
 
 
 def test_skill_problems_are_shown_once_on_stderr(

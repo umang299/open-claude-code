@@ -39,7 +39,7 @@ from occ.config import (
 from occ.llm.client import LLMClient, LLMError, ServerUnavailable
 from occ.permissions import Choice, PermissionManager, PermissionRequest, PermissionStore
 from occ.skills.registry import SkillRegistry
-from occ.skills.session import TRUST_FLAG, AskTrust, SkillLoader, SkillsLoad
+from occ.skills.session import AskTrust, SkillLoader, SkillsLoad
 from occ.skills.trust import ProjectTrust
 from occ.tools.proctree import install_exit_handlers
 from occ.tools.registry import ToolRegistry, default_tools
@@ -103,13 +103,6 @@ def main(
         str | None,
         typer.Option("--base-url", help="Model server address (overrides server.base_url)."),
     ] = None,
-    trust_project_skills: Annotated[
-        bool,
-        typer.Option(
-            TRUST_FLAG,
-            help="Headless: load this project's skills (.occ/skills) without asking.",
-        ),
-    ] = False,
 ) -> None:
     # Typer prints this docstring as `occ --help`, so it stays one line without an Args: section;
     # each option documents itself with help=.
@@ -124,7 +117,6 @@ def main(
             yolo=yolo,
             think=think,
             base_url=base_url,
-            trust_project_skills=trust_project_skills,
         )
     except typer.Exit:
         raise
@@ -142,7 +134,6 @@ def _start(
     yolo: bool,
     think: bool | None,
     base_url: str | None,
-    trust_project_skills: bool = False,
 ) -> None:
     """Load the config, check bash and the server, then run the chosen mode.
 
@@ -151,7 +142,6 @@ def _start(
         yolo: Run tool calls without asking.
         think: Override `agent.thinking`, or None to keep the config value.
         base_url: Override `server.base_url`, or None.
-        trust_project_skills: Load the project's skills without asking, in both modes.
 
     Raises:
         typer.Exit: Always, with the mode's exit code (or 1 if start-up fails).
@@ -178,13 +168,9 @@ def _start(
     registry = ToolRegistry(default_tools())
     try:
         if prompt is not None:
-            code = _run_headless(
-                prompt, client, registry, cfg, yolo, info.n_ctx, trust_project_skills
-            )
+            code = _run_headless(prompt, client, registry, cfg, yolo, info.n_ctx)
         else:
-            _run_repl(
-                client, registry, cfg, yolo, info.model_alias, info.n_ctx, trust_project_skills
-            )
+            _run_repl(client, registry, cfg, yolo, info.model_alias, info.n_ctx)
             code = EXIT_OK
     finally:
         client.close()
@@ -198,12 +184,11 @@ def _run_headless(
     cfg: OccConfig,
     yolo: bool,
     n_ctx: int,
-    trust_project_skills: bool = False,
 ) -> int:
     """Answer one question. The answer goes to stdout; activity and notices go to stderr.
 
     Permission requests are asked on stderr if stdin is a terminal; otherwise they are denied.
-    The project's skills are never asked about: they load only with `--trust-project-skills`.
+    The project's skills are never asked about: only those trusted in the REPL load.
 
     Args:
         prompt: The question.
@@ -212,7 +197,6 @@ def _run_headless(
         cfg: The configuration.
         yolo: Run tool calls without asking.
         n_ctx: The server's context size, for the usage line.
-        trust_project_skills: Load the project's skills.
 
     Returns:
         The exit code (see `_exit_code_for`).
@@ -221,7 +205,7 @@ def _run_headless(
     err = Console(stderr=True)
     ask = _console_asker(err) if sys.stdin.isatty() else None
     renderer = Renderer(out=out, err=err, n_ctx=n_ctx)
-    loader = _skill_loader(cfg, ask_trust=None, trust_flag=trust_project_skills)
+    loader = _skill_loader(cfg, ask_trust=None)
     loaded = loader.load()
     _show_skill_problems(err, loaded)
     agent = _build_agent(
@@ -238,7 +222,6 @@ def _run_repl(
     yolo: bool,
     model_alias: str,
     n_ctx: int,
-    trust_project_skills: bool = False,
 ) -> None:
     """Run the interactive prompt until the user exits.
 
@@ -249,7 +232,6 @@ def _run_repl(
         yolo: Run tool calls without asking.
         model_alias: The model name, for the banner.
         n_ctx: The server's context size, for the banner and the usage line.
-        trust_project_skills: Load the project's skills without asking; nothing is remembered.
     """
     console = Console()
     renderer = Renderer(out=console, err=console, n_ctx=n_ctx)
@@ -262,11 +244,7 @@ def _run_repl(
         # Piped input has no console for prompt_toolkit: read plain lines instead.
         read_line = lambda: console.input("> ")  # noqa: E731
         read_choice = lambda: console.input("  > ")  # noqa: E731
-    loader = _skill_loader(
-        cfg,
-        ask_trust=make_trust_asker(console, read_choice),
-        trust_flag=trust_project_skills,
-    )
+    loader = _skill_loader(cfg, ask_trust=make_trust_asker(console, read_choice))
     loaded = loader.load()
     _show_skill_problems(console, loaded)
     agent = _build_agent(
@@ -332,15 +310,12 @@ def _build_agent(
     )
 
 
-def _skill_loader(
-    cfg: OccConfig, *, ask_trust: AskTrust | None, trust_flag: bool = False
-) -> SkillLoader:
+def _skill_loader(cfg: OccConfig, *, ask_trust: AskTrust | None) -> SkillLoader:
     """Set up the skill loader for this run: the project is the folder occ was started in.
 
     Args:
         cfg: The configuration (`skills`).
         ask_trust: The REPL's trust prompt, or None in headless mode.
-        trust_flag: `--trust-project-skills`.
 
     Returns:
         The loader; trust answers are stored in ~/.occ/trusted_projects.json.
@@ -350,7 +325,6 @@ def _skill_loader(
         project_root=Path.cwd().resolve(),
         trust=ProjectTrust(_home_dir() / "trusted_projects.json"),
         ask=ask_trust,
-        trust_flag=trust_flag,
     )
 
 

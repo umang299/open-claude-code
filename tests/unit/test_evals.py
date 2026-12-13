@@ -511,6 +511,115 @@ def test_policy_lets_the_run_copy_run_its_own_skill_scripts(workdir: Path) -> No
     assert not allowed("python3 /elsewhere/.occ/skills/x/run.py")
 
 
+def fixture_approval() -> frozenset[str]:
+    """What answering y at the start of the eval approves: the fixture skills' fingerprints."""
+    from evals.run import fixture_skill_requests
+
+    return frozenset(r.fingerprint for r in fixture_skill_requests(OccConfig()))
+
+
+SK_TASKS_NEEDING_APPROVAL = ["SK1", "SK2", "SK3"]
+
+
+def test_only_sk1_to_sk3_need_the_fixtures_project_skills() -> None:
+    needing = [task.id for task in t.TASKS if task.needs_project_skills]
+    assert needing == SK_TASKS_NEEDING_APPROVAL
+
+
+def test_the_eval_asks_once_and_yes_approves_exactly_the_fixture_skills(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from evals.run import approve_fixture_skills
+
+    asked: list[str] = []
+
+    def read(prompt: str) -> str:
+        asked.append(prompt)
+        return "y"
+
+    approved = approve_fixture_skills(OccConfig(), t.TASKS, interactive=True, read=read)
+
+    assert asked == ["Load them in every run of this eval? [y] yes  [n] no "]
+    assert approved == fixture_approval() and len(approved) == 2
+    shown = capsys.readouterr().out
+    assert "release-notes  .occ/skills/release-notes" in shown
+    assert "word-stats  .occ/skills/word-stats  files: SKILL.md, count.py" in shown
+
+
+@pytest.mark.parametrize("reply", ["n", "", "maybe"])
+def test_the_eval_approves_nothing_unless_the_answer_is_yes(reply: str) -> None:
+    from evals.run import approve_fixture_skills
+
+    approved = approve_fixture_skills(OccConfig(), t.TASKS, interactive=True, read=lambda _: reply)
+
+    assert approved == frozenset()
+
+
+def test_the_eval_does_not_ask_without_a_terminal_or_without_tasks_that_need_skills(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from evals.run import approve_fixture_skills
+    from occ.config import SkillsConfig
+
+    def never(prompt: str) -> str:
+        raise AssertionError("should not ask")
+
+    assert approve_fixture_skills(OccConfig(), t.TASKS, interactive=False, read=never) == set()
+    assert "No terminal to approve them, so SK1, SK2, SK3 will not be run." in (
+        capsys.readouterr().out
+    )
+    phase2 = [task for task in t.TASKS if not task.needs_project_skills]
+    assert approve_fixture_skills(OccConfig(), phase2, interactive=True, read=never) == set()
+    off = OccConfig(skills=SkillsConfig(enabled=False))
+    assert approve_fixture_skills(off, t.TASKS, interactive=True, read=never) == set()
+    assert capsys.readouterr().out == ""
+
+
+def test_without_approval_sk1_to_sk3_are_not_run_and_load_no_project_skill(
+    tmp_path: Path,
+) -> None:
+    from evals.run import eval_skills
+
+    llm = FakeLLM()
+    llm.script(turn(content="404 means not found."))
+
+    report = run_suite(
+        llm,
+        OccConfig(),
+        [t.task_by_id("SK1"), t.task_by_id("SK4")],
+        1,
+        variant="fake",
+        work_root=tmp_path / "work",
+        audit_root=tmp_path / "audit",
+    )
+
+    sk1, sk4 = report["runs"]
+    assert sk1["stop_reason"] == "not_run" and sk1["passed"] is False
+    assert "not approved" in sk1["error"]
+    assert sk4["passed"] is True
+    assert "release-notes" not in llm.requests[0]["messages"][0]["content"]
+    assert report["config"]["project_skills_approved"] is False
+    assert eval_skills(OccConfig(), t.FIXTURE).names() == [
+        "python-project-scaffold",
+        "web-research",
+    ]
+
+
+def test_an_approval_covers_only_the_content_that_was_approved(tmp_path: Path) -> None:
+    import shutil
+
+    from evals.run import eval_skills
+
+    copy = tmp_path / "copy"
+    shutil.copytree(t.FIXTURE, copy)
+    (copy / ".occ" / "skills" / "word-stats" / "count.py").write_text("print(1)\n", "utf-8")
+
+    names = eval_skills(OccConfig(), copy, fixture_approval()).names()
+
+    assert "release-notes" in names
+    assert "word-stats" not in names
+
+
 def test_the_runner_loads_the_skills_and_sends_the_slash_command_message(
     tmp_path: Path,
 ) -> None:
@@ -529,10 +638,12 @@ def test_the_runner_loads_the_skills_and_sends_the_slash_command_message(
         variant="fake",
         work_root=tmp_path / "work",
         audit_root=tmp_path / "audit",
+        approved=fixture_approval(),
     )
 
     runs = report["runs"]
     assert [(r["task"], r["passed"]) for r in runs] == [("SK2", True), ("SK1", True)], runs
+    assert report["config"]["project_skills_approved"] is True
     sk2_message = next(m for m in llm.requests[0]["messages"] if m["role"] == "user")["content"]
     assert sk2_message.startswith('Use the skill "release-notes" for this request.')
     assert sk2_message.endswith("Request: 1.3")
