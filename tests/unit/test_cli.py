@@ -200,6 +200,31 @@ def test_headless_loads_project_skills_with_the_flag(
     assert not (tmp_path / "trusted_projects.json").exists()  # the flag does not store trust
 
 
+def test_repl_asks_about_project_skills_without_the_flag(
+    monkeypatch: pytest.MonkeyPatch, fake_server: FakeLLM, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(_project_with_a_skill(tmp_path / "proj"))
+
+    result = runner.invoke(cli.app, [], input="n\n/exit\n")
+
+    assert result.exit_code == 0
+    assert "Load them?" in result.stdout
+    assert "skills 2" in result.stdout  # the two built-in skills only
+
+
+def test_repl_loads_project_skills_with_the_flag_without_asking(
+    monkeypatch: pytest.MonkeyPatch, fake_server: FakeLLM, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(_project_with_a_skill(tmp_path / "proj"))
+
+    result = runner.invoke(cli.app, ["--trust-project-skills"], input="/exit\n")
+
+    assert result.exit_code == 0
+    assert "Load them?" not in result.stdout
+    assert "skills 3" in result.stdout  # the project skill and the two built-in skills
+    assert not (tmp_path / "trusted_projects.json").exists()  # the flag does not store trust
+
+
 def test_skill_problems_are_shown_once_on_stderr(
     monkeypatch: pytest.MonkeyPatch, fake_server: FakeLLM, tmp_path: Path
 ) -> None:

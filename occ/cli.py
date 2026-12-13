@@ -151,7 +151,7 @@ def _start(
         yolo: Run tool calls without asking.
         think: Override `agent.thinking`, or None to keep the config value.
         base_url: Override `server.base_url`, or None.
-        trust_project_skills: Headless: load the project's skills without asking.
+        trust_project_skills: Load the project's skills without asking, in both modes.
 
     Raises:
         typer.Exit: Always, with the mode's exit code (or 1 if start-up fails).
@@ -182,7 +182,9 @@ def _start(
                 prompt, client, registry, cfg, yolo, info.n_ctx, trust_project_skills
             )
         else:
-            _run_repl(client, registry, cfg, yolo, info.model_alias, info.n_ctx)
+            _run_repl(
+                client, registry, cfg, yolo, info.model_alias, info.n_ctx, trust_project_skills
+            )
             code = EXIT_OK
     finally:
         client.close()
@@ -236,6 +238,7 @@ def _run_repl(
     yolo: bool,
     model_alias: str,
     n_ctx: int,
+    trust_project_skills: bool = False,
 ) -> None:
     """Run the interactive prompt until the user exits.
 
@@ -246,6 +249,7 @@ def _run_repl(
         yolo: Run tool calls without asking.
         model_alias: The model name, for the banner.
         n_ctx: The server's context size, for the banner and the usage line.
+        trust_project_skills: Load the project's skills without asking; nothing is remembered.
     """
     console = Console()
     renderer = Renderer(out=console, err=console, n_ctx=n_ctx)
@@ -258,7 +262,11 @@ def _run_repl(
         # Piped input has no console for prompt_toolkit: read plain lines instead.
         read_line = lambda: console.input("> ")  # noqa: E731
         read_choice = lambda: console.input("[y/o/n] ")  # noqa: E731
-    loader = _skill_loader(cfg, ask_trust=make_trust_asker(console, read_choice))
+    loader = _skill_loader(
+        cfg,
+        ask_trust=make_trust_asker(console, read_choice),
+        trust_flag=trust_project_skills,
+    )
     loaded = loader.load()
     _show_skill_problems(console, loaded)
     agent = _build_agent(
