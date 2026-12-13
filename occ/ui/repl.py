@@ -5,6 +5,7 @@ reader as an argument, so tests can feed it lines; the real program uses prompt_
 
 Attributes:
     HELP_TEXT: What `/help` prints.
+    TRUST_QUESTION: The second line of the start-up prompt about a project's skills.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from prompt_toolkit.output import Output
 from rich.console import Console
 
 from occ.agent.loop import Agent
+from occ.skills.session import AskTrust, TrustAnswer
 from occ.tools.base import Scope
 
 HELP_TEXT: str = """Commands:
@@ -183,6 +185,67 @@ class Repl:
             text: The user's message.
         """
         self._agent.run_turn(text)
+
+
+TRUST_QUESTION: str = (
+    "Skills are instructions the model will follow. Load them? "
+    "[y] yes, remember  [o] this time only  [n] no"
+)
+_TRUST_ANSWERS: dict[str, TrustAnswer] = {
+    "y": "yes",
+    "yes": "yes",
+    "o": "once",
+    "once": "once",
+    "n": "no",
+    "no": "no",
+}
+_TRUST_NAMES_SHOWN: int = 10
+
+
+def make_trust_asker(console: Console, read_line: Callable[[], str]) -> AskTrust:
+    """Build the start-up prompt that asks whether to load the project's skills.
+
+    Args:
+        console: Where the question is shown.
+        read_line: Reads the answer (the REPL's line reader).
+
+    Returns:
+        A function that shows the question for a list of skill names and returns the answer.
+        Ctrl+C, Ctrl+D and an empty line mean "no"; anything else unknown asks again.
+    """
+
+    def ask(names: list[str], folder: str) -> TrustAnswer:
+        """Ask about one project's skills.
+
+        Args:
+            names: The project's skill names.
+            folder: The skills folder, as shown to the user.
+
+        Returns:
+            The user's answer.
+        """
+        shown = ", ".join(names[:_TRUST_NAMES_SHOWN])
+        if len(names) > _TRUST_NAMES_SHOWN:
+            shown += f" and {len(names) - _TRUST_NAMES_SHOWN} more"
+        count = f"{len(names)} skill{'s' if len(names) != 1 else ''}"
+        console.print(
+            f"This project has {count}: {shown} ({folder}).",
+            style="yellow",
+            markup=False,
+            highlight=False,
+        )
+        console.print(TRUST_QUESTION, style="yellow", markup=False, highlight=False)
+        while True:
+            try:
+                reply = read_line().strip().lower()
+            except (EOFError, KeyboardInterrupt):
+                reply = "n"
+            answer = _TRUST_ANSWERS.get(reply or "n")
+            if answer is not None:
+                return answer
+            console.print("Type y, o or n.", markup=False, highlight=False)
+
+    return ask
 
 
 def make_prompt_session(

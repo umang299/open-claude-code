@@ -87,7 +87,7 @@ class AgentConfig(BaseModel):
     max_steps: int = 25
     max_consecutive_failures: int = 4  # the turn stops after this many failed calls in a row
     tool_output_max_chars: int = 4000  # default for every tool
-    tool_output_limits: dict[str, int] = {"read_file": 8000, "web_fetch": 6000}
+    tool_output_limits: dict[str, int] = {"read_file": 8000, "web_fetch": 6000, "skill": 8000}
 
 
 def _default_bash() -> str:
@@ -135,6 +135,25 @@ class WebConfig(BaseModel):
     user_agent: str = "occ/0.2 (local command-line agent)"
 
 
+class SkillsConfig(BaseModel):
+    """Skills: where the user's skills are, and how big the index in the system prompt may get.
+
+    Attributes:
+        enabled: Load skills at all. False means no skill tool and no index.
+        user_dir: The user's skills folder.
+        index_max_skills: Skills listed in the system prompt's index; the rest are counted.
+        index_max_desc_chars: Each description in the index is shortened to this many
+            characters, on a word boundary.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+    user_dir: str = "~/.occ/skills"
+    index_max_skills: int = 15
+    index_max_desc_chars: int = 160
+
+
 class OccConfig(BaseModel):
     """The whole configuration. Each section has defaults, so an empty file is valid.
 
@@ -144,6 +163,7 @@ class OccConfig(BaseModel):
         agent: The agent loop.
         shell: run_command.
         web: web_search and web_fetch.
+        skills: Skills (Phase 3).
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -153,6 +173,7 @@ class OccConfig(BaseModel):
     agent: AgentConfig = AgentConfig()
     shell: ShellConfig = ShellConfig()
     web: WebConfig = WebConfig()
+    skills: SkillsConfig = SkillsConfig()
 
 
 def default_user_config_path() -> Path:

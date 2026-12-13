@@ -87,7 +87,7 @@ Every model uses `extra="forbid"`, so a typo is an error. Errors name the source
 | `agent.max_steps` | `25` | model requests per turn |
 | `agent.max_consecutive_failures` | `4` | failed tool calls in a row before the turn stops (denials don't count) |
 | `agent.tool_output_max_chars` | `4000` | default truncation of tool output sent to the model |
-| `agent.tool_output_limits` | `{read_file = 8000, web_fetch = 6000}` | per-tool overrides |
+| `agent.tool_output_limits` | `{read_file = 8000, web_fetch = 6000, skill = 8000}` | per-tool overrides (`skill` cuts a skill's body) |
 | `shell.executable` | `bash` on `PATH`, else `/bin/bash` | the bash binary `run_command` uses |
 | `shell.default_timeout_s` | `120` | per command, unless the model asks otherwise |
 | `shell.max_timeout_s` | `600` | the most a command may ask for |
@@ -96,6 +96,10 @@ Every model uses `extra="forbid"`, so a typo is an error. Errors name the source
 | `web.fetch_timeout_s` | `20.0` | |
 | `web.fetch_max_bytes` | `3000000` | page bodies are cut here |
 | `web.user_agent` | `occ/0.2 (local command-line agent)` | deliberately generic |
+| `skills.enabled` | `true` | `false`: no skills, so no `skill` tool and no index |
+| `skills.user_dir` | `~/.occ/skills` | the user's skills, one folder per skill |
+| `skills.index_max_skills` | `15` | skills listed in the system prompt; the rest are counted |
+| `skills.index_max_desc_chars` | `160` | each description in the index is shortened to this |
 
 Example `.occ/config.toml`:
 
