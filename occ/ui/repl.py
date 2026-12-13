@@ -21,9 +21,11 @@ from prompt_toolkit.output import Output
 from rich.console import Console
 
 from occ.agent.loop import Agent
-from occ.skills.model import SkillIssue
+from occ.skills.model import BUILTIN_COMMANDS, SkillIssue
+from occ.skills.registry import SkillRegistry, shorten
 from occ.skills.session import AskTrust, SkillLoader, TrustAnswer
 from occ.tools.base import Scope
+from occ.tools.skill import slash_command_message
 
 HELP_TEXT: str = """Commands:
   /help     show this list
@@ -31,6 +33,9 @@ HELP_TEXT: str = """Commands:
   /think    turn thinking on or off
   /permissions          list what is allowed beyond each prompt
   /permissions clear    forget the session and project allowances (asks first)
+  /skills               list the loaded skills and any problems with them
+  /skills reload        re-read the skill folders (changes take effect after /clear)
+  /<skill-name> [text]  run a skill on a request, for example /release-notes 1.3
   /exit     quit (also Ctrl+D, or type exit)
 
 Type a request and press Enter. Press Esc then Enter to add a new line."""
@@ -177,14 +182,87 @@ class Repl:
             self._console.print(f"thinking is now {state}.", style="dim")
         elif name == "permissions":
             self._permissions(argument)
+        elif name == "skills":
+            self._skills(argument)
+        elif name not in BUILTIN_COMMANDS and (skill := self._agent.skills.get(name)):
+            # /<skill-name> [arguments]: an ordinary user message carrying the instructions.
+            self._turn(slash_command_message(skill, argument, self._agent.skill_output_limit))
         else:
             self._console.print(
-                f"unknown command /{name}. Type /help for the list of commands.",
+                f"unknown command /{name}. Type /help for the list of commands, "
+                "or a skill name; see /skills.",
                 style="yellow",
                 markup=False,
                 highlight=False,
             )
         return True
+
+    def _skills(self, argument: str) -> None:
+        """List the skills (`/skills`), or re-read the skill folders (`/skills reload`).
+
+        Args:
+            argument: 'reload', or empty to list.
+        """
+        if argument == "reload":
+            self._reload_skills()
+            return
+        if argument:
+            self._console.print(
+                f"unknown option '{argument}'. Use /skills or /skills reload.",
+                style="yellow",
+                markup=False,
+                highlight=False,
+            )
+            return
+        skills = self._agent.skills.all()
+        if not skills:
+            self._console.print("no skills are loaded.", style="dim")
+        width = max((len(skill.name) for skill in skills), default=0)
+        for skill in skills:
+            first_line = skill.description.splitlines()[0] if skill.description else ""
+            self._console.print(
+                f"  {skill.name:<{width}}  ({skill.source})  {shorten(first_line, 100)}",
+                markup=False,
+                highlight=False,
+            )
+        pending = self._agent.pending_skills
+        if pending is not None:
+            self._console.print(
+                f"/skills reload found {len(pending)} skill{'s' if len(pending) != 1 else ''}; "
+                "skill changes take effect after /clear.",
+                style="dim",
+            )
+        for issue in self._skill_issues:
+            self._console.print(
+                f"  problem: {issue.path}: {issue.message}",
+                style="yellow",
+                markup=False,
+                highlight=False,
+            )
+
+    def _reload_skills(self) -> None:
+        """Re-read the skill folders. The current conversation keeps its skills until /clear."""
+        if self._skill_loader is None:
+            self._console.print("skills cannot be reloaded in this session.", style="yellow")
+            return
+        loaded = self._skill_loader.load()
+        self._agent.replace_skills_at_next_clear(SkillRegistry(loaded.skills))
+        self._skill_issues = list(loaded.issues)
+        for notice in loaded.notices:
+            self._console.print(notice, style="yellow", markup=False, highlight=False)
+        for issue in loaded.issues:
+            self._console.print(
+                f"skill problem: {issue.path}: {issue.message}",
+                style="yellow",
+                markup=False,
+                highlight=False,
+            )
+        count = len(loaded.skills)
+        self._console.print(
+            f"reloaded {count} skill{'s' if count != 1 else ''}; "
+            "skill changes take effect after /clear.",
+            style="dim",
+        )
 
     def _turn(self, text: str) -> None:
         """Run one agent turn. The agent reports through the renderer and never raises.
