@@ -441,6 +441,9 @@ def test_the_budget_script_measures_the_three_skill_cases() -> None:
 
     assert SKILLS_HEADING not in texts.prompt
     assert texts.builtin_prompt.startswith(texts.prompt.split("Tools available:")[0])
+    assert texts.builtin_count == 2
+    assert SKILLS_HEADING in texts.builtin_prompt
+    assert "- web-research:" in texts.builtin_prompt
     max_lines = texts.max_prompt.split(SKILLS_HEADING + "\n")[1].splitlines()[:-1]
     assert len(max_lines) == 15
     for line in max_lines:
