@@ -208,13 +208,10 @@ class SkillsConfig(BaseModel):
 3. **Carry-overs from the Phase 2 review and the documentation pass (added 2026-12-01).** Do these
    before T1. They change what the model sees, so T6's `skills` eval must be compared with a
    re-measured baseline, not the old `phase2-final`.
-   1. **Fix `RunCommandArgs`** (`occ/tools/shell.py`). Its class docstring is sent to the model as
-     the schema description: pydantic copies model docstrings into the JSON schema. Its `command`
-     field also says "The PowerShell command to run" even under Git Bash.
-     - Turn the docstring into a `#` comment.
-     - Make the field description depend on the shell, the same way the tool description does.
-     - Add a unit test asserting that no registered tool's `Args` schema has a top-level
-       `description`, so the trap cannot return. See `occ/tools/README.md`, "The Args docstring trap".
+   1. **Fix `RunCommandArgs`** (`occ/tools/shell.py`). Done in the Linux port (L3).
+     - The class docstring is now a `#` comment, so no docstring reaches the JSON schema.
+     - The `command` field says "The bash command to run". The tool is Linux-only, so no shell switch is needed.
+     - `tests/unit/test_shell_unit.py` asserts that the tool's parameters schema has no top-level `description`, so the trap cannot return.
    2. **Make W1 and W2 require the web.** Their checks pass on an answer from memory (3 of 5 W1 runs
       in `phase2-final`). Require a successful `web_search` (W1) or `web_fetch` (W2) call in
       `RunRecord.calls`. Add pass and fail examples to `tests/unit/test_evals.py`.
