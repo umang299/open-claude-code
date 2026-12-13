@@ -15,6 +15,7 @@ Attributes:
 from __future__ import annotations
 
 import logging
+from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
@@ -97,12 +98,15 @@ def parse_skill_file(path: Path, source: SkillSource) -> Skill | SkillIssue:
     )
 
 
-def scan_skills_dir(directory: Path, source: SkillSource) -> tuple[list[Skill], list[SkillIssue]]:
+def scan_skills_dir(
+    directory: Path, source: SkillSource, only: Collection[str] | None = None
+) -> tuple[list[Skill], list[SkillIssue]]:
     """Parse every skill directly inside one skills folder.
 
     Args:
         directory: A skills folder, such as ~/.occ/skills. A missing folder has no skills.
         source: The source of every skill in it.
+        only: Read only these skill folders (by folder name), or None for all of them.
 
     Returns:
         The skills in folder-name order, and the issues. A skill whose name differs from its
@@ -117,6 +121,8 @@ def scan_skills_dir(directory: Path, source: SkillSource) -> tuple[list[Skill], 
     skills: list[Skill] = []
     issues: list[SkillIssue] = []
     for child in children:
+        if only is not None and child.name not in only:
+            continue
         skill_file = child / SKILL_FILE
         if not child.is_dir() or not skill_file.is_file():
             continue
@@ -140,14 +146,17 @@ def discover_skills(
     builtin_dir: Path,
     user_dir: Path,
     project_dir: Path | None,
+    project_only: Collection[str] | None = None,
 ) -> tuple[list[Skill], list[SkillIssue]]:
     """Load the skills of all three sources and resolve name clashes.
 
     Args:
         builtin_dir: The skills shipped with occ (occ/builtin_skills).
         user_dir: The user's skills (~/.occ/skills).
-        project_dir: The project's skills (<project>/.occ/skills), or None when the project's
-            skills are not trusted for this session: then none are loaded.
+        project_dir: The project's skills (<project>/.occ/skills), or None when none of the
+            project's skills are trusted for this session.
+        project_only: The project skill folders the user trusts, or None for all of them. An
+            untrusted project skill is not read at all, so it never hides another skill.
 
     Returns:
         The skills sorted by name, and every issue found. When the same name comes from several
@@ -163,7 +172,8 @@ def discover_skills(
     for source, directory in sources:  # highest priority first
         if directory is None:
             continue
-        skills, found = scan_skills_dir(directory, source)
+        only = project_only if source == "project" else None
+        skills, found = scan_skills_dir(directory, source, only)
         issues.extend(found)
         for skill in skills:
             winner = chosen.get(skill.name)

@@ -208,7 +208,7 @@ def test_repl_asks_about_project_skills_without_the_flag(
     result = runner.invoke(cli.app, [], input="n\n/exit\n")
 
     assert result.exit_code == 0
-    assert "Load them?" in result.stdout
+    assert "Load it?" in result.stdout
     assert "skills 2" in result.stdout  # the two built-in skills only
 
 
@@ -220,7 +220,7 @@ def test_repl_loads_project_skills_with_the_flag_without_asking(
     result = runner.invoke(cli.app, ["--trust-project-skills"], input="/exit\n")
 
     assert result.exit_code == 0
-    assert "Load them?" not in result.stdout
+    assert "Load it?" not in result.stdout
     assert "skills 3" in result.stdout  # the project skill and the two built-in skills
     assert not (tmp_path / "trusted_projects.json").exists()  # the flag does not store trust
 

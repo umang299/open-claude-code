@@ -257,11 +257,11 @@ def _run_repl(
     if sys.stdin.isatty():
         session = make_prompt_session(_home_dir() / "history.txt")
         read_line: Callable[[], str] = lambda: session.prompt("> ")  # noqa: E731
-        read_choice: Callable[[], str] = lambda: session.prompt("[y/o/n] ")  # noqa: E731
+        read_choice: Callable[[], str] = lambda: session.prompt("  > ")  # noqa: E731
     else:
         # Piped input has no console for prompt_toolkit: read plain lines instead.
         read_line = lambda: console.input("> ")  # noqa: E731
-        read_choice = lambda: console.input("[y/o/n] ")  # noqa: E731
+        read_choice = lambda: console.input("  > ")  # noqa: E731
     loader = _skill_loader(
         cfg,
         ask_trust=make_trust_asker(console, read_choice),

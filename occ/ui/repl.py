@@ -5,7 +5,8 @@ reader as an argument, so tests can feed it lines; the real program uses prompt_
 
 Attributes:
     HELP_TEXT: What `/help` prints.
-    TRUST_QUESTION: The second line of the start-up prompt about a project's skills.
+    TRUST_INTRO: Why the trust prompt asks, shown once before the project's skills.
+    TRUST_QUESTION: The question asked about each project skill.
 """
 
 from __future__ import annotations
@@ -23,7 +24,13 @@ from rich.console import Console
 from occ.agent.loop import Agent
 from occ.skills.model import BUILTIN_COMMANDS, SkillIssue
 from occ.skills.registry import SkillRegistry, shorten
-from occ.skills.session import AskTrust, SkillLoader, TrustAnswer
+from occ.skills.session import (
+    PROJECT_SKILLS_LABEL,
+    AskTrust,
+    SkillLoader,
+    SkillTrustRequest,
+    TrustAnswer,
+)
 from occ.tools.base import Scope
 from occ.tools.skill import slash_command_message
 
@@ -273,63 +280,88 @@ class Repl:
         self._agent.run_turn(text)
 
 
-TRUST_QUESTION: str = (
-    "Skills are instructions the model will follow. Load them? "
-    "[y] yes, remember  [o] this time only  [n] no"
+TRUST_INTRO: str = (
+    "Skills are instructions the model will follow, and they may ask it to run their scripts."
 )
+TRUST_QUESTION: str = "Load it? [s] this session  [p] always in this project  [n] no"
 _TRUST_ANSWERS: dict[str, TrustAnswer] = {
-    "y": "yes",
-    "yes": "yes",
-    "o": "once",
-    "once": "once",
+    "s": "session",
+    "session": "session",
+    "p": "project",
+    "project": "project",
     "n": "no",
     "no": "no",
 }
-_TRUST_NAMES_SHOWN: int = 10
 
 
 def make_trust_asker(console: Console, read_line: Callable[[], str]) -> AskTrust:
-    """Build the start-up prompt that asks whether to load the project's skills.
+    """Build the prompt that asks, skill by skill, whether to load the project's skills.
 
     Args:
-        console: Where the question is shown.
-        read_line: Reads the answer (the REPL's line reader).
+        console: Where the questions are shown.
+        read_line: Reads an answer (the REPL's line reader).
 
     Returns:
-        A function that shows the question for a list of skill names and returns the answer.
-        Ctrl+C, Ctrl+D and an empty line mean "no"; anything else unknown asks again.
+        A function that asks about each skill it is given and returns one answer per skill.
+        An empty line means "no" for that skill; Ctrl+C and Ctrl+D mean "no" for it and for
+        every skill still to be asked about. Anything else unknown asks again.
     """
 
-    def ask(names: list[str], folder: str) -> TrustAnswer:
-        """Ask about one project's skills.
+    def ask(requests: list[SkillTrustRequest]) -> list[TrustAnswer]:
+        """Ask about the project's new and changed skills.
 
         Args:
-            names: The project's skill names.
-            folder: The skills folder, as shown to the user.
+            requests: The skills to ask about.
 
         Returns:
-            The user's answer.
+            The user's answers, in the same order.
         """
-        shown = ", ".join(names[:_TRUST_NAMES_SHOWN])
-        if len(names) > _TRUST_NAMES_SHOWN:
-            shown += f" and {len(names) - _TRUST_NAMES_SHOWN} more"
-        count = f"{len(names)} skill{'s' if len(names) != 1 else ''}"
+        count = len(requests)
         console.print(
-            f"This project has {count}: {shown} ({folder}).",
+            f"This project has {count} skill{'s' if count != 1 else ''} in "
+            f"{PROJECT_SKILLS_LABEL} that {'need' if count != 1 else 'needs'} your permission. "
+            f"{TRUST_INTRO}",
             style="yellow",
             markup=False,
             highlight=False,
         )
-        console.print(TRUST_QUESTION, style="yellow", markup=False, highlight=False)
+        answers: list[TrustAnswer] = []
+        for request in requests:
+            answer = _ask_one(request)
+            if answer is None:  # input closed: no to this skill and to every one after it
+                return answers + ["no"] * (len(requests) - len(answers))
+            answers.append(answer)
+        return answers
+
+    def _ask_one(request: SkillTrustRequest) -> TrustAnswer | None:
+        """Ask about one skill.
+
+        Args:
+            request: The skill.
+
+        Returns:
+            The answer, or None when the input was closed (Ctrl+C or Ctrl+D).
+        """
+        changed = " (changed since you trusted it)" if request.changed else ""
+        console.print(
+            f"  skill {request.name}{changed}  {request.location}",
+            style="yellow",
+            markup=False,
+            highlight=False,
+        )
+        console.print(f"    {shorten(request.description, 160)}", markup=False, highlight=False)
+        if request.files:
+            console.print(f"    files: {', '.join(request.files)}", markup=False, highlight=False)
+        console.print(f"  {TRUST_QUESTION}", style="yellow", markup=False, highlight=False)
         while True:
             try:
                 reply = read_line().strip().lower()
             except (EOFError, KeyboardInterrupt):
-                reply = "n"
+                return None
             answer = _TRUST_ANSWERS.get(reply or "n")
             if answer is not None:
                 return answer
-            console.print("Type y, o or n.", markup=False, highlight=False)
+            console.print("  Please answer s, p or n", markup=False, highlight=False)
 
     return ask
 
